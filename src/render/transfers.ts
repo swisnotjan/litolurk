@@ -3,47 +3,14 @@ import {picture} from '../ui'
 import {RESOURCES} from '../sim'
 import {supplies} from '../forecast'
 import type {Surface} from './types'
+import {cancelDeal} from './deal'
 import type {Beat} from '../timeline'
 
 let timer=0,frame=0
 export function clearTransfers(){
+  cancelDeal()
   cancelAnimationFrame(frame);clearTimeout(timer)
   byId('transfers').replaceChildren()
-}
-/** A drawn card carries the island's own rune into the decision header.
- * The board and panel both move during this handoff. Follow their actual
- * positions so a touch rotation, zoom or short sheet never strands the rune. */
-export function revealCard(surface:Surface,at:number|undefined){
-  if(at===undefined||at<0||at>=100||!prefs.motion||prefs.quickRolls)return
-  const gem=document.querySelector<HTMLImageElement>('.dock.encounter .dock-bar .gem')
-  if(!gem)return
-  const layer=byId('transfers'),rune=gem.cloneNode(false) as HTMLImageElement
-  clearTransfers()
-  rune.alt=''
-  rune.className='rune-flight'
-  rune.style.opacity='0'
-  layer.append(rune)
-  const begin=performance.now()
-  const fly=(now:number)=>{
-    if(!gem.isConnected||!rune.isConnected){rune.remove();return}
-    const t=Math.max(0,Math.min(1,(now-begin)/555))
-    const box=gem.getBoundingClientRect()
-    const origin=surface.point(at)
-    if(!box.width||origin.x<0||origin.x>innerWidth||origin.y<0||origin.y>innerHeight){rune.remove();return}
-    const v=t*t*(3-2*t),arc=Math.sin(t*Math.PI)
-    const x=origin.x+(box.left+box.width*.5-origin.x)*v
-    const y=origin.y+(box.top+box.height*.5-origin.y)*v-arc*Math.min(innerHeight*.09,58)
-    rune.style.width=box.width+'px'
-    rune.style.height=box.height+'px'
-    rune.style.opacity=String(Math.min(1,t*10,(1-t)*9))
-    rune.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${.6+.4*v+arc*.95}) rotate(${-65*(1-v)}deg)`
-    if(t<1)frame=requestAnimationFrame(fly)
-    else{
-      rune.remove()
-      gem.animate([{transform:'scale(1)'},{transform:'scale(1.24)',offset:.28},{transform:'scale(1)'}],{duration:245,easing:'ease-out'})
-    }
-  }
-  frame=requestAnimationFrame(fly)
 }
 /** Follow real production sites into the matching HUD counter. An occupied
  * warehouse slot is never credited twice. The engine is the sole source of

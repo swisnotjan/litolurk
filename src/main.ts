@@ -9,11 +9,14 @@ import {buildingPanel,firstSite,campPanel,confirmPanel,researchPanel,defaultPaym
 import {tileName,eventText,label,xpLabel,apLabel,resourceMessage} from './text'
 import {sound} from './sound'
 import {pendingHistory} from './activity'
-import {transfer,clearTransfers,revealCard} from './render/transfers'
+import {transfer,clearTransfers} from './render/transfers'
+import {dealCard,skipDeal,cancelDeal} from './render/deal'
 import {anchorCaption,mapHintPoint} from './render/anchor'
 import {forecast,hazardAt} from './forecast'
+import {prepareCards} from './cards'
+import {tradeSelection,changeTradeAmount} from './trade'
 import {attachDock,freeDock,isDock,highlightForecast,stepTip} from './dock'
-import {riskPanel,rollPanel,openingPanel,openingValues,rivalRoll,deckPanel,type Deck,type Phase} from './trials'
+import {riskPanel,rollPanel,firstLanding,openingPanel,openingValues,rivalRoll,deckPanel,type Deck,type Phase} from './trials'
 import {diceStage,castTime} from './render/dice'
 import {CastClock} from './render/cast-clock'
 import {openSlot,parkForReload,takeReload} from './reload'
@@ -26,6 +29,7 @@ import {xy,type BoardActions,type Surface,type Hit} from './render/types'
 
 type Modal='setup'|'settings'|'guide'|'about'|'pause'|'scoreboard'|'journal'|'build'|'camp'|'research'|'spell'|'inspect'|'risk'|'end'|'result'|'lost'|'encounter'|'free'|'import'|'opening'|'loading'|'taught'|'throw'|'supply'|'deck'
 let deck:Deck='decay'
+let factionList=false
 const root=byId('stage'), screen=byId('screen'), overlay=byId('modal'), scene=byId('scene'), hint=byId('hint')
 let saved:Game|null=null, game:Game|null=null
 let savedView:string|null=null
@@ -57,9 +61,12 @@ let run:Sequence|null=null, beatIndex=0, openingIndex=0, phase:Phase='ready', au
 let savedCursor:Resume|null=null, incomingCursor:Resume|null=null
 let disposeCast=()=>{}, disposeRival=()=>{}
 let phaseTimer=0, castFrame=0, closeTimer=0
-let turnAt=0, sounded=false, landed=false
+let lastShot=0
+let turnAt=0, sounded=false, impacts=0
 const throwTime=new CastClock()
-function startCast(){throwTime.reset();sounded=landed=false}
+function startCast(){throwTime.reset();sounded=false;impacts=0}
+const diceMotion=()=>prefs.motion&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const slowDuel=()=>state()==='throw'&&beat()?.kind==='idol'&&!prefs.quickRolls&&diceMotion()
 const beat=()=>run?.beats[beatIndex]
 const nextBeat=()=>run?.beats[beatIndex+1]
 function holdCast(){
@@ -67,12 +74,24 @@ function holdCast(){
   clearTimeout(phaseTimer)
   throwTime.hold()
 }
-function animateCast(total:number,impact?:number,count=1){
+type DuelCast={duration:number,stagger:number,first:number,bonus:number}
+function animateCast(total:number,impact?:number,count=1,duel?:DuelCast){
+  let shown=false
   const tick=(now:number)=>{
     const elapsed=throwTime.frame(now)
-    if(!landed&&impact!==undefined&&elapsed>=impact){
-      landed=true
-      sound.fx(count>1?'dice':'die')
+    if(impact!==undefined&&impacts===0&&elapsed>=impact){
+      impacts=1
+      sound.fx(count>1&&!duel?'dice':'die')
+    }
+    if(duel){
+      if(!shown&&elapsed>=duel.duration){
+        shown=true
+        firstLanding(overlay,duel.first,duel.bonus)
+      }
+      if(impacts===1&&impact!==undefined&&elapsed>=duel.stagger+impact){
+        impacts=2
+        sound.fx('die',.83)
+      }
     }
     if(elapsed>=total)settleRoll()
     else castFrame=requestAnimationFrame(tick)
@@ -232,12 +251,19 @@ function renderScreen(){
   const keep=rememberFocus(screen)
   const restore=()=>{if(!state())focusAgain(screen,keep)}
   hideTip()
+  root.classList.toggle('last-shot',!!lastShot)
   root.classList.toggle('match',!!game)
   root.classList.toggle('mentored',training)
   root.classList.toggle('home',!game)
   if(!game){screen.innerHTML=menu(saved,!hasSaved||!!example);restore();return}
   const lesson=training&&game.round<=3
-  screen.innerHTML=hud({game,selected,busy,changes:recent.length,starting:history.includes('opening'),table:surface?.mode==='table',peeking,banner:lesson?'':banner,tip:peeking||training?'':tip(game,selected,choices())})
+  screen.innerHTML=hud({game,selected,busy,changes:recent.length,starting:history.includes('opening'),peeking,banner:lesson?'':banner,tip:peeking||training?'':tip(game,selected,choices())})
+  if(lastShot){
+    const who=game.players[game.winner??0]
+    const score=game.winner===null?icon('skull',25):game.reason==='idols'?picture('idol-2')+' '+who.idols+'/3':
+      game.reason==='xp'?picture('xp')+' '+who.xp+'/20':icon('crown',28)
+    screen.insertAdjacentHTML('beforeend',`<div class="decisive" aria-hidden="true">${avatar(who.id)} ${names(who.id)} <b>${score}</b></div>`)
+  }
   if(lesson){
     const coach=instruction(game,selected)
     screen.querySelector('.hud')!.insertAdjacentHTML('beforeend',lessonHint(game,selected))
@@ -255,6 +281,7 @@ function loadingPanel(){
   return dialog(`${picture('idol-2','loading-idol')}<h2>${t}</h2><progress id="progress" max="1" value=".1"></progress>`,t,'loading','')
 }
 function renderOverlay(preserve=false){
+  cancelDeal()
   const current=state()
   holdCast()
   disposeRival();disposeRival=()=>{}
@@ -280,7 +307,7 @@ function renderOverlay(preserve=false){
   const returnTo=overlayFocus
   if(!overlay.childElementCount&&current)overlayFocus=rememberFocus(screen)
   root.classList.toggle('has-modal',!!current)
-  screen.inert=!!current;scene.inert=!!current&&!docked
+  screen.inert=!!current||!!lastShot;scene.inert=!!current&&!docked
   const paused=!!current&&!docked&&current!=='opening'
   setSelection()
   surface?.suspend(paused)
@@ -299,7 +326,7 @@ function renderOverlay(preserve=false){
     case 'throw':html=rollPanel(beat()!,phase,nextBeat());break
     case 'supply':html=supplyPanel(g());break
     case 'deck':html=deckPanel(deck);break
-    case 'setup':html=setupPanel(!!saved);break
+    case 'setup':html=setupPanel(!!saved,factionList);break
     case 'settings':html=settingsPanel();break
     case 'guide':html=guide(guideTab,!game);break
     case 'taught':html=lessonComplete(g(),!!saved);break
@@ -321,7 +348,7 @@ function renderOverlay(preserve=false){
     case 'import':html=confirmPanel(tr('Загрузить партию?','Load saved game?'),tr('Она заменит текущее сохранение.','This will replace your current save.')+' '+tr('Раунд','Round')+' '+incoming?.round+' · '+escape(incoming?.seed),tr('Загрузить','Load'),'loadNow','load');break
   }
   overlay.innerHTML=html
-  if(docked)attachDock(overlay,g(),surface?.mode==='table',folded,current,!!run)
+  if(docked)attachDock(overlay,g(),folded,current,!!run)
   const scrollbox=overlay.querySelector<HTMLElement>('.scrollable')
   if(scrollbox&&scrollbox.scrollHeight>scrollbox.clientHeight){
     scrollbox.tabIndex=0
@@ -330,7 +357,7 @@ function renderOverlay(preserve=false){
   }
   if(!folded&&(current==='opening'||current==='throw'||current==='risk')){
     const vals=current==='opening'?openingValues(g(),openingIndex):current==='throw'?values(beat()!):[]
-    disposeCast=diceStage(overlay,vals,current==='risk'?'ready':phase,prefs.quickRolls,prefs.motion,throwTime)
+    disposeCast=diceStage(overlay,vals,current==='risk'?'ready':phase,prefs.quickRolls,diceMotion(),throwTime,slowDuel())
   }
   if(training&&current==='build'){
     const options=choices()
@@ -348,11 +375,12 @@ function renderOverlay(preserve=false){
     overlay.querySelector('.veil')?.classList.add('still')
     if(entries)restoreTurns(entries)
     const more=byId('map-settings') as HTMLDetailsElement|null
-    if(advanced&&more)more.open=true
+    if(advanced&&more){more.dataset.restored='';more.open=true}
     const inner=overlay.querySelector('.scrollable')
     if(inner)inner.scrollTop=scroll
   }
-  const act=preserve&&previous?overlay.querySelector<HTMLButtonElement>('[data-act="'+previous+'"]'):null
+  const previousAct=current==='setup'&&previous?.startsWith('faction-')?'factions':previous
+  const act=preserve&&previousAct?overlay.querySelector<HTMLButtonElement>('[data-act="'+previousAct+'"]'):null
   if(preserve&&current==='encounter'&&candidate>=0)overlay.querySelector('.picked')?.scrollIntoView({block:'nearest'})
   const focus=folded&&docked?overlay.querySelector<HTMLElement>('.restore-dock'):
     act&&!act.hasAttribute('disabled')?act:
@@ -360,6 +388,8 @@ function renderOverlay(preserve=false){
     docked?overlay.querySelector<HTMLElement>('.dock-bar'):
     overlay.querySelector<HTMLElement>('.dialog-foot .gold:not(:disabled), .pause-options .gold, .end-controls .gold, .confirm-foot .soft')||overlay.querySelector<HTMLElement>('.dismiss, button:not(:disabled)')
   focus?.focus({preventScroll:true})
+  if(current==='setup'&&factionList&&previousAct==='factions')
+    overlay.querySelector('#faction-options')?.scrollIntoView({block:'nearest',inline:'nearest'})
   const tab=overlay.querySelector('.guide-tabs [aria-pressed=true]')
   tab?.scrollIntoView({block:'nearest',inline:'nearest'})
   drive()
@@ -420,7 +450,7 @@ function fresh(){
   stopTimers();surface?.destroy();surface=undefined;busy=false;starting=false;peeking=false
   underlays.clear();overlayFocus=undefined;history=[];spectating=false;pointing=null;banner='';lastEffects=[]
   folded=false;candidate=-1;recent=[];highlighted=null;turnAt=0
-  run=null;beatIndex=openingIndex=0;phase='ready';autoCast=false
+  run=null;lastShot=0;beatIndex=openingIndex=0;phase='ready';autoCast=false
   byId('signals').replaceChildren()
   root.classList.remove('situ','folded','judging','mentored')
   byId('notices').replaceChildren();scene.replaceChildren();byId('marks').replaceChildren()
@@ -472,6 +502,7 @@ async function start(match:Game,mode:'new'|'resume'|'rematch'|'lesson'='new',cur
     surface=new Board(scene,library,match,callbacks,context)
   }catch(e){console.warn('Switching to table mode',e);lostWebGL=true}
   if(!surface)surface=new Table(scene,match,callbacks)
+  prepareCards()
   game=match;selected=defaultSelection(match);starting=false
   history=[];turnAt=match.nextEvent
   if(mode==='resume')restoreView(match)
@@ -561,7 +592,7 @@ function checkpoint(){
   const mark=cursor()
   cache(run?.previous??game,false,mark)
 }
-function updateBoard(match:Game,events:GameEvent[]=[],speed=1){
+function acceptPosition(match:Game,events:GameEvent[]){
   const before=game
   game=match
   if(!unit()||match.active===0&&before?.active!==0&&unit()?.wait)selected=defaultSelection(match)
@@ -574,9 +605,16 @@ function updateBoard(match:Game,events:GameEvent[]=[],speed=1){
     recent=[...new Set(match.log.flatMap(e=>e.id>=turnAt&&e.player!==0&&e.tile!==undefined&&['reveal','build','destroy','idol'].includes(e.type)?[e.tile]:[]))]
     turnAt=match.nextEvent
   }
+}
+function showPosition(match:Game,events:GameEvent[],speed=1){
+  if(game!==match)return
   surface?.update(match,events,speed)
   sound.progress(match)
   if(events.length)sound.events(events,speed)
+}
+function updateBoard(match:Game,events:GameEvent[]=[],speed=1){
+  acceptPosition(match,events)
+  showPosition(match,events,speed)
 }
 function signal(text:string,tile:number,color=''){
   if(!surface||!game||!text||state())return
@@ -612,11 +650,29 @@ function fieldFeedback(b:Beat){
     if(!nextBeat())signal(tileName(k!,t),t)
   }
 }
+/** Give the final action room on the board, including a final check that
+ * had no travel beat. The outcome is already committed and can be skipped. */
+function finishOnBoard(){
+  if(!run||!game||nextBeat()||training||prefs.quickRolls||!prefs.motion)return false
+  const final=run.final
+  if(final.winner===null&&(spectating||final.players[0].units.length))return false
+  clearStage()
+  clearTransfers()
+  clearTimeout(bannerTimer);banner=''
+  byId('signals').replaceChildren()
+  byId('notices').replaceChildren()
+  if(game!==final)updateBoard(final)
+  cache(final)
+  lastShot=surface instanceof Board?1550:870
+  busy=true
+  frame()
+  return true
+}
 function release(){
   if(!run||!game)return
   const final=run.final
   clearStage()
-  run=null;phase='ready';autoCast=false;busy=false
+  run=null;lastShot=0;phase='ready';autoCast=false;busy=false
   if(game!==final)updateBoard(final)
   cache(final)
   if(training&&final.round>=4){
@@ -659,6 +715,7 @@ function present(index:number,already=false,resuming=false){
     busy=true
     updateBoard(b.after,resuming?[]:b.events,tempo())
     if(autoCast&&nextBeat()&&throwsDice(nextBeat()!)){present(index+1);return}
+    if(!resuming&&finishOnBoard())return
     if(nextBeat())checkpoint()
     else cache(b.after)
     frame()
@@ -672,16 +729,20 @@ function present(index:number,already=false,resuming=false){
   byId('signals').replaceChildren()
   if(b.tile!==undefined&&b.before.active===0&&(prefs.quickRolls||!prefs.motion||isCard(b)))surface?.track(b.tile,true)
   if(isCard(b)){
-    if(!already){
-      updateBoard(b.after,resuming?[]:b.events)
-      if(!resuming){sound.fx('card');sound.fx(b.kind==='decay'?'decay':'blessing',.88)}
-    }
+    // A real draw is already saved if interrupted. Its visible consequences
+    // (including a return to camp) wait until the face is readable.
+    const draw=!already&&!resuming
+    if(draw)acceptPosition(b.after,b.events)
+    else if(!already)updateBoard(b.after)
     phase='settled';busy=false
     lastEffects=recentEffects(run.beats.slice(0,index+1))
     const origin=b.tile??lastEffects.find(e=>e.tile!==undefined)?.tile
     if(b.after.pending)release()
     else{checkpoint();frame('encounter')}
-    if(!resuming&&!already&&state()==='encounter'&&surface)revealCard(surface,origin)
+    if(draw){
+      if(state()==='encounter'&&surface)dealCard(surface,origin,b,play=>showPosition(b.after,play?b.events:[]))
+      else showPosition(b.after,b.events)
+    }
     return
   }
   busy=rival
@@ -703,11 +764,16 @@ function drive(){
   const b=beat(),v=state(),opening=v==='opening'
   if(!b&&!opening)return
   const wait=(cb:()=>void,delay:number)=>{phaseTimer=window.setTimeout(cb,delay)}
+  if(lastShot){
+    if(v)return
+    if(surface instanceof Board)surface.finale(lastShot)
+    wait(release,lastShot)
+    return
+  }
   if(b?.kind==='travel'){
     if(v)return
     const moving=b.events.some(e=>['move','reveal','return','build','death','upgrade'].includes(e.type))
-    const finale=b.after.winner!==null||(!spectating&&!b.after.players[0].units.length)
-    const duration=prefs.motion?(finale?1080:moving?510:118):34
+    const duration=prefs.motion?(moving?510:118):34
     const deposit=nextBeat()&&prefs.motion&&!prefs.quickRolls&&b.events.some(e=>!e.player&&e.type==='income')
     wait(advance,deposit?1030:duration/tempo())
     return
@@ -738,11 +804,14 @@ function drive(){
   }
   if(phase==='rolling'){
     const n=opening?openingValues(game,openingIndex).length:values(b!).length
-    const pace=castTime(n,prefs.quickRolls,prefs.motion)
+    const duel=slowDuel()&&n===2
+    const pace=castTime(n,prefs.quickRolls,diceMotion(),duel)
     const impact=pace.duration*.48
     if(!sounded&&throwTime.elapsed<impact)sound.fx('shake',prefs.quickRolls?.5:.84)
     sounded=true
-    animateCast(pace.total+40,impact,n)
+    animateCast(pace.total+40,impact,n,duel?{
+      duration:pace.duration,stagger:pace.stagger,first:b!.roll!.dice![0]!,bonus:b!.roll!.bonus??0
+    }:undefined)
     return
   }
   if(phase==='settled'&&prefs.quickRolls)wait(advance,prefs.motion?860:570)
@@ -759,6 +828,9 @@ function settleRoll(){
   if(state()==='opening'){
     sound.fx('thud');checkpoint()
     renderOverlay(true)
+    overlay.querySelector('.opening')?.classList.add('first-result')
+    const result=overlay.querySelector('.opening h2')?.textContent
+    if(result)announce(result)
     return
   }
   const b=beat()
@@ -801,7 +873,7 @@ function advance(){
   if(nextBeat()){
     autoCast=nextBeat()!.kind==='reward'||autoCast
     present(beatIndex+1)
-  }else release()
+  }else if(!finishOnBoard())release()
 }
 function apply(action:Action,bot=false,confirmed=false){
   if(!game||busy||run||sessionOver()||(!bot&&!isHuman()))return
@@ -959,7 +1031,7 @@ function action(act:string){
   if(!['unit','mute','apply','close','ack','save','start','roll','skipRoll','initiative','advance'].includes(cmd))sound.fx('click')
   if(starting)return
   switch(cmd){
-    case 'new': setup.seed='';open('setup');return
+    case 'new': setup.seed='';factionList=false;open('setup');return
     case 'learn':if(!game)void start(newGame(lessonOptions),'lesson');return
     case 'keep':
       if(training&&game&&state()==='taught'){
@@ -1001,9 +1073,9 @@ function action(act:string){
     case 'loadNow':if(incoming)void start(incoming,'resume',incomingCursor);return
     case 'p':setup.players=n as 2|3|4;break
     case 'diff':setup.difficulty=param as Difficulty;break
-    case 'classic':setup.faction=null;break
-    case 'factions':setup.faction??='explorers';break
-    case 'faction':setup.faction=param as Faction;break
+    case 'classic':factionList=false;setup.faction=null;break
+    case 'factions':factionList=!factionList;setup.faction??='explorers';break
+    case 'faction':factionList=false;setup.faction=param as Faction;break
     case 'side':setup.side=param as Side;break
     case 'offset':setup.offset=n;break
     case 'random':setup.seed=Math.floor(Math.random()*2**32).toString(36);break
@@ -1023,7 +1095,6 @@ function action(act:string){
     case 'unit':select(n);return
     case 'select':close();select(n);return
     case 'walk':close();tryMove(n);return
-    case 'in':case 'out':case 'reset':surface?.camera(cmd==='in'?1:cmd==='out'?-1:0);return
     case 'end':endTurn();return
     case 'endNow':endTurn(true);return
     case 'camp':if(!busy){if(state()==='research')close();else open('camp')}return
@@ -1038,7 +1109,9 @@ function action(act:string){
     case 'backPeek':peeking=false;open('encounter');renderScreen();return
     case 'backFree':close();return
     case 'free':site=firstSite(g(),selected,true);open('free',true);return
-    case 'convert':exchangeIndex=n;break
+    case 'give':case 'take':
+      exchangeIndex=tradeSelection(choices(),exchangeIndex,cmd,param as keyof Resources)
+      break
     case 'apply':{const a=choices()[n];if(a&&!busy){sound.fx(a.type==='research'?'research':a.type==='recruit'?'start':'click');apply(a)}return}
     default:return
   }
@@ -1050,6 +1123,14 @@ function keyEvent(e:KeyboardEvent){
   const input=el instanceof HTMLInputElement
   const key=e.code.startsWith('Key')?e.code.slice(3).toLowerCase():e.key.toLowerCase()
   if(!input&&e.repeat&&(e.key==='Enter'||e.code==='Space'||e.code.startsWith('Key'))){e.preventDefault();return}
+  if(state()==='encounter'&&['Enter',' ','Escape'].includes(e.key)&&
+    (e.key==='Escape'||el.classList.contains('show-card'))&&skipDeal()){
+    e.preventDefault();return
+  }
+  if(lastShot){
+    if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();release()}
+    return
+  }
   if(e.key==='Escape'){
     e.preventDefault()
     if(state()){
@@ -1167,6 +1248,7 @@ async function boot(){
     })
   }
   root.addEventListener('click',e=>{
+    if(lastShot){release();return}
     if(!(e.target instanceof Element))return
     const button=e.target.closest<HTMLButtonElement>('button[data-act]')
     if(button&&!button.disabled){action(button.dataset.act!);return}
@@ -1177,6 +1259,7 @@ async function boot(){
   root.addEventListener('input',e=>{
     const input=e.target as HTMLInputElement
     if(input.id==='seed'){setup.seed=input.value;return}
+    if(input.id==='trade-count'&&game){exchangeIndex=changeTradeAmount(game,exchangeIndex,input);return}
     const k=input.dataset.range as 'music'|'sounds'|'ambience'
     if(k){
       prefs[k]=Number(input.value)
@@ -1192,6 +1275,12 @@ async function boot(){
   })
   root.addEventListener('change',e=>{if((e.target as HTMLElement).dataset.range==='sounds')sound.fx('turn')})
   document.addEventListener('keydown',keyEvent)
+  overlay.addEventListener('toggle',event=>{
+    const details=event.target
+    if(!(details instanceof HTMLDetailsElement)||details.id!=='map-settings')return
+    if('restored' in details.dataset){delete details.dataset.restored;return}
+    if(details.open)details.scrollIntoView({block:'nearest',inline:'nearest'})
+  },true)
   document.addEventListener('fullscreenchange',()=>{renderScreen();surface?.resize()})
   document.addEventListener('visibilitychange',()=>{
     scheduleBot()

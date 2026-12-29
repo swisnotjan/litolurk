@@ -36,7 +36,7 @@ function hudRects(){
   const hud=document.querySelector('.hud')
   if(lastSource!==hud||lastW!==width||lastH!==height){
     lastSource=hud;lastW=width;lastH=height
-    controls=Array.from(document.querySelectorAll('.hud .identity,.hud .crew,.hud .map-tools,.hud .end-cluster,.hud .turn-badge,.hud .turn-notice,.hud .camera-tools,.hud .field-help,.hud .rivals'))
+    controls=Array.from(document.querySelectorAll('.hud .identity,.hud .crew,.hud .map-tools,.hud .end-cluster,.hud .turn-badge,.hud .turn-notice,.hud .lesson,.hud .field-help,.hud .rivals'))
       .map(e=>e.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0)
   }
   return controls

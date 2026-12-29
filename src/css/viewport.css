@@ -1,202 +1,236 @@
-/* Keep the forty possible camp sites clear in the initial board perspective.
-   The near edge is much wider than the far edge. Keep help by the status
-   panel and avoid stacking two tiers of actions above the southern camps. */
-@media (min-aspect-ratio: 27/25) and (max-aspect-ratio: 43/25) {
-  .hud .field-help {
-    top: calc(var(--map-edge) + 157px);
-    bottom: auto;
-    max-width: min(17.4vw, calc(50vw - 46.5vh - 26px));
-  }
+/* Put the counters on the water. Only controls that need a distinct
+   boundary use a solid backing. These fades stay outside the map input. */
+.hud{
+ position:absolute;inset:0;overflow:clip;
+ --night:#101d39;--mist:#cae2e8;--sun:#ffda8b;
+ --ink-shadow:0 2px 3px #081529ed,0 1px 8px #081529cc;
+ --water:linear-gradient(130deg,#1d3c59ed,#101f39ee 74%);
+ --water-shadow:0 5px 16px #01102b47,inset 0 1px #e2f6ff24;
+ --portrait:47px;--tool:42px;--rival:36px;
+ --profile:222px;--stock-size:26px;--score-size:19px;
+ --round-y:var(--hud-top)
 }
-@media (min-aspect-ratio: 27/25) and (max-aspect-ratio: 29/20) {
-  .hud .field-help { display: none }
+.hud.before-first,.situ #screen{visibility:hidden}
+.hud :is(.identity,.rivals,.map-tools,.turn-badge){position:absolute;isolation:isolate}
+.hud :is(.identity,.rivals,.map-tools,.turn-badge):before{
+ content:"";position:absolute;pointer-events:none;z-index:-1;
+ inset:-14px -22px;border-radius:50%;
+ background:radial-gradient(ellipse closest-side,#111d39a1 33%,#0d1b3461 67%,transparent)
 }
-@media (min-aspect-ratio: 27/25) and (max-aspect-ratio: 5/3) and (min-height: 470px),
-       (min-aspect-ratio: 27/25) and (max-width: 1279px) and (min-height: 470px) {
-  .hud .crew, .hud .end-cluster { flex-direction: row; align-items: center }
+.hud :is(.player-name,.opp,.stores,.turn-badge){text-shadow:var(--ink-shadow)}
+.hud .identity{left:var(--hud-left);top:var(--hud-top);display:grid;width:var(--profile);gap:6px}
+.hud .identity:before{
+ inset:-75% -28% -40% -50%;
+ background:radial-gradient(ellipse closest-side,#0c1a32ec 15%,#101e38a8 62%,transparent)
 }
-@media (min-width: 1280px) and (min-aspect-ratio: 5/3) and (max-aspect-ratio: 43/25) {
-  .hud .crew { gap: 17px }
+.player-name{justify-content:flex-start;gap:12px;border-radius:38px;flex-shrink:0}
+.portrait{position:relative;display:grid;padding-bottom:5px}
+.hud .portrait .avatar{width:var(--portrait);height:var(--portrait);rotate:-5deg}
+.hud .avatar{
+ box-shadow:inset 0 2px 3px #fff3,0 0 0 2px #141d35cc,0 4px 8px #000b22b3;
+ transition:scale .18s var(--ease),box-shadow .18s var(--ease)
 }
-@media (min-width: 1280px) and (min-height: 591px) and (max-height: 684px) {
-  .hud .rivals { top: 66px; gap: 4px }
-  .hud .opp { padding-block: 3px }
-  .hud .crew, .hud .end-cluster { flex-direction: row; align-items: center; bottom: 7px }
+.hud .avatar i{transform:translateZ(0)}
+.portrait small{
+ position:absolute;justify-self:center;bottom:0;padding:2px 6px;
+ color:#fff0c1;background:#19233b;white-space:nowrap;line-height:1;font-size:13px;
+ border-radius:12px;box-shadow:0 1px 2px #0008
+}
+.p-info{display:grid;flex:1;align-content:center;gap:4px;padding-right:3px}
+.hud .identity :is(.scoreline,.goal-progress){display:grid;grid-template-columns:1.25fr 1fr;gap:8px}
+.hud .identity .scoreline>span{font-size:var(--score-size);gap:2px}
+.hud .identity .scoreline img{width:var(--stock-size);height:var(--stock-size)}
+.hud .identity .scoreline>span:nth-child(2) img{width:calc(var(--stock-size)*.78);height:calc(var(--stock-size)*.78);margin-right:3px}
+.hud .scoreline small,.hud .stock small{color:var(--mist);font-size:.73em;line-height:1}
+.goal-progress>span,.goal-progress i{height:4px;border-radius:5px}
+.goal-progress>span{display:flex;gap:4px}
+.goal-progress>span:first-child,.goal-progress>span+span i{background:#0b152dca;box-shadow:0 1px #cfe7ff45}
+.goal-progress i{display:block;background:var(--gold)}
+.goal-progress>span+span i{flex:1}
+.goal-progress>span+span i.got{background:var(--coral)}
+.hud .identity .stores{gap:4px;min-height:33px;border-radius:22px}
+.hud .identity .stock{
+ background:none;box-shadow:none;padding:0;margin:0;gap:1px;
+ min-width:0;min-height:30px;pointer-events:none
+}
+.hud .identity .stock span{font-size:calc(var(--score-size) - 1px)}
+.hud .identity .stock .s-ico{width:var(--stock-size);height:var(--stock-size)}
+.hud .stock .yield{
+ right:0;bottom:-10px;color:#a6ffd0;line-height:1;font-size:13px;
+ border:0;background:#103b3bde;padding:2px 5px
+}
+.yield.earning.capped,.hud .stock .yield.capped{color:#ffdc89;background:#573e20;border-color:#ffc7636b;display:inline-flex;align-items:center;gap:2px}
+.yield.earning.capped svg{width:11px;height:11px}
+.hud .identity .stock.preview-take{background:#1b625ebd;box-shadow:inset 0 0 0 1px var(--seafoam)}
+.hud .identity .stock.preview-drop{background:#73333abb;box-shadow:inset 0 0 0 1px var(--coral)}
+.hud .identity .stock.preview-drop .yield{color:#ffe0a6}
+
+/* The controls along the opposite shore share the portraits' shadow. */
+.hud .map-tools{top:var(--hud-top);right:var(--hud-right);gap:2px}
+.hud .map-tools:before{inset:-50% -25% -25%}
+.hud .map-tools .ib{
+ width:var(--tool);height:var(--tool);border-radius:50%;border:0;
+ color:var(--cream);background:none;box-shadow:none
+}
+.hud .map-tools .ib .i{filter:drop-shadow(0 2px 3px #00132d)}
+.hud .map-tools button.unread:after{
+ content:attr(data-changes);position:absolute;right:0;top:0;min-width:17px;padding:2px;
+ font-size:12px;line-height:1;border-radius:12px;color:#052131;background:var(--seafoam);
+ box-shadow:0 1px 3px #031e31ab
+}
+.rivals{
+ display:flex;align-items:center;justify-content:flex-end;gap:4px;
+ right:var(--hud-right);top:calc(var(--hud-top) + var(--tool) + 7px)
+}
+.opp{position:relative;border-radius:42px;gap:10px;padding:2px}
+.opp .avatar{width:var(--rival);height:var(--rival);padding:2px;rotate:3deg}
+.opp-data{display:none}
+.opp.eliminated{filter:grayscale(.95);opacity:.69}
+.opp.threat .opp-data>b,.opp.threat .scoreline span{color:var(--sun)}
+.opp.threat .avatar{box-shadow:0 0 0 2px var(--sun),0 0 16px #ffae46aa}
+.opp.acting .avatar{box-shadow:0 0 0 2px #fff7ce,0 0 20px var(--team)}
+.opp.acting:after{
+ content:"";position:absolute;right:calc(var(--rival)/2 - 2px);bottom:-3px;
+ width:8px;height:8px;rotate:45deg;border-radius:2px;background:#fff2b0;box-shadow:0 0 0 1px #12203a
+}
+.hud .turn-badge,.field-status{
+ position:absolute;top:var(--round-y);left:50%;translate:-50% 0;
+ width:max-content;max-width:min(43vw,490px)
+}
+.hud .turn-badge{
+ gap:11px;min-height:40px;padding:6px 12px;white-space:nowrap;
+ color:#e7f2ef;font-size:17px;border-radius:24px
+}
+.hud .turn-badge:before{inset:0;background:#07173142;box-shadow:0 0 15px 7px #07173142}
+.turn-badge i{width:7px;height:7px;background:var(--sun);rotate:45deg;box-shadow:0 0 7px #ffdb7980;border-radius:2px}
+.turn-badge b{color:var(--sun)}
+.is-bot .turn-badge b{color:#b4edff}
+.field-status{pointer-events:none;z-index:2}
+.hud:has(.turn-notice) .turn-badge{visibility:hidden}
+.turn-notice{
+ display:flex;gap:9px;align-items:center;width:fit-content;max-width:100%;margin:auto;
+ box-shadow:var(--water-shadow);background:var(--water);border-radius:25px;padding:5px 15px 5px 6px;
+ color:#ffe6ad;font-size:16px;line-height:1.17;animation:drop .22s var(--ease) both
+}
+.turn-notice .avatar{width:31px;height:31px;padding:2px}
+@media(hover:hover){
+ .hud :is(.player-name,.opp):hover .avatar{scale:1.06}
+ .hud :is(.player-name,.opp,.stores,.turn-badge):hover,.hud .map-tools .ib:not(:disabled):hover{
+   color:var(--sun);background-color:#23365280
+ }
 }
 
-/* Tablet and compact notebook. A single bottom row lets all five explorers
-   stay visible beside the diary bonus, even when there are six actions. */
-@media (min-aspect-ratio: 27/25) and (min-height: 470px) and (max-width: 1279px) {
-  .hud { --map-edge: 10px }
-  .hud .crew, .hud .end-cluster { bottom: 9px; gap: 8px }
-  .hud .end { min-width: 158px; min-height: 47px; font-size: 18px; padding: 8px 14px; gap: 6px }
-  .hud .roster { display: flex; padding: 4px; gap: 4px }
-  .hud .roster :is(.unit,.buff) { min-width: 0; min-height: 37px; padding: 4px 7px; gap: 4px }
-  .hud .unit b { font-size: 17px }
-  .hud .ap-bar { padding: 9px 13px; gap: 6px }
-  .hud .ap-bar span { display: none }
-  .hud .nav-game { min-height: 47px; font-size: 17px; padding: 8px 13px; gap: 6px }
-  .hud .spell-btn { width: 47px; min-height: 47px }
-  .hud .identity { width: 224px; gap: 5px; padding: 7px 9px 8px }
-  .hud .identity .player-name { gap: 7px }
-  .hud .identity .avatar { width: 43px; height: 43px }
-  .hud .identity .scoreline { gap: 7px }
-  .hud .identity .scoreline img { width: 21px; height: 21px }
-  .hud .identity .scoreline > span, .hud .stock span { font-size: 17px }
-  .hud .identity .s-ico { width: 25px; height: 25px }
-  .hud .identity .stock { padding: 3px 1px; margin: 0; gap: 1px }
-  .hud .identity .stock small { font-size: 12px }
-  .hud .turn-badge { top: 10px }
-  .hud .rivals { flex-direction: row; gap: 5px; right: 10px; top: 63px }
-  .hud .opp { min-width: 0; padding: 3px; border-radius: 50% }
-  .hud .opp .avatar { width: 40px; height: 40px }
-  .hud .opp-data { display: none }
-  .hud .field-help { top: 125px }
+/* Wide boards leave two clear shores for the status display and rivals. */
+@media(min-width:1040px) and (min-height:580px) and (min-aspect-ratio:3/2){
+ .hud{
+   --profile:var(--party-width);--portrait:clamp(54px,4.55vw,68px);
+   --stock-size:clamp(29px,2.4vw,36px);--score-size:clamp(20px,1.58vw,24px);
+   --tool:46px;--rival:clamp(44px,3.8vw,56px);--round-y:max(10px,env(safe-area-inset-top))
+ }
+ .hud .identity{gap:10px}
+ .hud .portrait small{font-size:15px}
+ .player-name{gap:12px}
+ .hud .identity .stores{min-height:39px}
+ .hud .stock .yield{font-size:14px}
+ .hud .map-tools{gap:4px}
+ .hud .map-tools .ib .i{width:23px;height:23px}
+ .hud .turn-badge{font-size:20px;gap:15px}
+ .turn-notice{font-size:18px}
+ .rivals{flex-direction:column;align-items:flex-end;gap:10px}
+ .hud .rivals:before{
+   inset:-23% -45% -25% -43%;border-radius:0;
+   background:linear-gradient(90deg,transparent,#101d39ca 26%,#111d38a8 80%);
+   mask-image:linear-gradient(transparent,#000 22% 78%,transparent)
+ }
+ .opp{padding-left:9px}
+ .opp .avatar{padding:3px}
+ .opp-data{display:flex;flex-direction:column;gap:2px;min-width:90px}
+ .opp-data>b{display:flex;align-items:center;justify-content:space-between;font-size:17px;line-height:1.1}
+ .opp .units-count{font-size:14px;gap:4px}
+ .opp .scoreline{gap:9px;justify-content:space-between}
+ .opp .scoreline>span{font-size:17px}
+ .opp .scoreline img{width:23px;height:23px}
+ .opp .scoreline>span:nth-child(2) img{width:18px;height:18px;margin-right:2px}
 }
-@media (min-aspect-ratio: 27/25) and (min-height: 470px) and (max-width: 1019px) {
-  .hud .ap-bar .crystals { display: none }
-  .hud .ap-bar > svg { display: block }
-  .hud .end-cluster .end { min-width: 130px; gap: 4px; padding-inline: 9px }
-  .hud .roster :is(.unit,.buff) { padding-inline: 5px; gap: 3px }
-  .hud .verbs { gap: 5px }
-  .hud .crew .verbs .nav-game { padding-inline: 9px; font-size: 16px }
-  .hud .rivals { top: 55px }
-  .hud .opp .avatar { width: 34px; height: 34px }
+@media(max-width:850px) and (min-width:600px){
+ .hud{--profile:211px;--portrait:43px;--score-size:18px;--stock-size:24px;--tool:38px;--rival:34px}
+ .hud .turn-badge,.field-status,#stage.match #notices:has(.guidance){
+   left:calc(50% + 45px);max-width:min(43vw,calc(100vw - 370px));font-size:16px
+ }
+ #stage.match #notices:has(.guidance){top:var(--hud-top)}
+ .hud .turn-badge{gap:7px}
 }
-@media (min-aspect-ratio: 27/25) and (min-height: 470px) and (max-width: 839px),
-       (min-aspect-ratio: 27/25) and (min-height: 470px) and (max-height: 590px) {
-  .hud .crew .verbs .nav-game .i, .hud .end-cluster .end .i { display: none }
-  .hud .end-cluster .end { min-width: 110px; font-size: 16px }
-  .hud .crew, .hud .end-cluster { bottom: 5px; gap: 5px }
-  .hud .crew .verbs :is(.nav-game,.spell-btn), .hud .end-cluster .end { height: 39px; min-height: 39px; padding-block: 6px }
-  .hud .crew .verbs .spell-btn { width: 39px }
-  .hud .crew .verbs .nav-game { padding-inline: 7px; font-size: 15px }
-  .hud .end-cluster .ap-bar { padding: 8px; gap: 5px }
-  .hud .roster { padding: 3px; gap: 3px }
-  .hud .roster :is(.unit,.buff) { min-height: 32px; padding: 3px; gap: 2px }
-  .hud .roster :is(.unit,.buff) .i { width: 15px }
+@media(max-width:599px){
+ .hud{
+   --tool:clamp(35px,10.4vw,43px);--rival:calc(var(--tool) - 5px);
+   --profile:clamp(187px,55vw,228px);--portrait:clamp(40px,11vw,49px);
+   --score-size:clamp(17px,4.52vw,20px);--stock-size:clamp(21px,6.5vw,27px);
+   --round-y:calc(var(--hud-top) + 92px)
+ }
+ .hud .identity{gap:3px}
+ .hud .identity .stores{gap:1px}
+ .hud .identity :is(.scoreline,.goal-progress){gap:6px}
+ .player-name{gap:8px}
+ .hud .stock .yield{font-size:12px;bottom:-8px}
+ .hud .identity .stock small{font-size:11px}
+ .hud .identity .stock span{font-size:16px}
+ .hud .turn-badge,.field-status{max-width:94vw}
+ .hud .turn-badge{min-height:34px;font-size:16px;gap:9px}
+ .turn-notice{font-size:15px}
+ .turn-notice .avatar{width:27px;height:27px}
 }
-@media (min-aspect-ratio: 27/25) and (min-height: 470px) and (max-width: 640px) {
-  .hud .crew { left: 5px }
-  .hud .end-cluster { right: 5px }
-  .hud .rivals { flex-direction: column; right: 7px }
-  .hud .roster :is(.unit,.buff) { font-size: 14px; padding-inline: 2px }
-  .hud .roster .unit:has(em) b { display: none }
-  .hud .unit b { font-size: 15px }
+@media(max-height:570px) and (max-width:599px){
+ .hud{--portrait:34px;--tool:32px;--rival:29px;--stock-size:21px;--round-y:calc(var(--hud-top) + 74px)}
+ .hud .identity{gap:0}
+ .hud .identity .stores,.hud .identity .stock{min-height:25px}
+ .hud .portrait small{font-size:12px;padding:1px 5px}
+ .hud .map-tools .ib .i{width:18px}
+ .hud .rivals{top:calc(var(--hud-top) + 38px)}
+ .hud .turn-badge{min-height:27px;font-size:14px;padding-block:4px}
 }
-
-/* Short landscape displays. Dock the status and resources side by side
-   above the distant row, leaving the full left margin for explorer buttons. */
-@media (min-aspect-ratio: 27/25) and (max-height: 660px) and (max-width: 920px) {
-  .hud .identity {
-    left: 6px; top: 6px; width: min(330px, calc(50vw - 108px));
-    flex-direction: row; align-items: center; padding: 5px 7px; gap: 6px; border-radius: 16px;
-  }
-  .hud .identity .player-name { width: auto; gap: 4px }
-  .hud .identity .player-name > .i { display: none }
-  .hud .identity .avatar { width: 31px; height: 31px; padding: 2px }
-  .hud .identity .p-info { gap: 1px }
-  .hud .identity .p-info strong { font-size: 15px; gap: 7px }
-  .hud .identity .p-info strong small { font-size: 13px }
-  .hud .identity .p-info .scoreline { gap: 5px }
-  .hud .identity .p-info .scoreline img { width: 17px; height: 17px; margin: 0 }
-  .hud .identity .p-info .scoreline > span { font-size: 14px; gap: 1px }
-  .hud .identity .p-info .scoreline small { font-size: 11px }
-  .hud .identity .stores { flex: 1; align-self: stretch; gap: 3px }
-  .hud .identity .stock { padding: 4px 1px; gap: 1px; margin: 0 }
-  .hud .identity .stock .s-ico { width: 21px; height: 21px }
-  .hud .identity .stock span { font-size: 15px }
-  .hud .identity .stock small { display: none }
-  .hud .identity .yield { right: 0; bottom: -8px; padding: 1px 3px }
-  .hud .map-tools { top: 8px; right: 7px; gap: 5px }
-  .hud .map-tools .ib { width: 36px; height: 36px }
+@media(max-height:469px) and (min-aspect-ratio:27/25){
+ .match{--summary:324px}
+ .hud{
+   --tool:35px;--rival:33px;--portrait:34px;--score-size:16px;--stock-size:20px;
+   --profile:var(--summary);
+   --round-y:var(--hud-top)
+ }
+ .hud .identity{display:flex;align-items:center;gap:7px}
+ .hud .identity .stores{gap:2px;flex:1}
+ .hud .identity .stores,.hud .identity .stock{min-height:31px}
+ .hud .identity .stock small{display:none}
+ .hud .stock .yield{font-size:11px;bottom:-6px;padding:1px 3px}
+ .hud .player-name{gap:6px}
+ .hud .portrait small{font-size:11px;padding:2px 4px}
+ .hud .identity .scoreline img{margin:0}
+ .hud .identity :is(.scoreline,.goal-progress){gap:4px}
+ .hud .identity .scoreline>span{gap:1px}
+ .hud .identity .scoreline small{font-size:11px}
+ .hud .rivals{flex-direction:column;top:calc(var(--hud-top) + 46px);gap:6px}
+ /* Reserve a single slot for the round, passing play to a rival and
+    feedback from a tap. It must not hide the resource counters. */
+ .hud .turn-badge,.field-status,#stage.match #notices:has(.guidance){
+   left:calc(50% + (var(--summary) + var(--hud-left) - var(--hud-right) - 109px)/2);
+   max-width:min(420px,calc(100vw - var(--summary) - var(--hud-left) - var(--hud-right) - 121px))
+ }
+ .hud .turn-badge{padding:3px 6px;gap:8px;font-size:14px;min-height:36px;line-height:1.08}
+ .turn-notice{padding:4px 9px 4px 5px;font-size:14px}
+ .turn-notice .avatar{width:23px;height:23px}
+ .hud .turn-notice .rival-cast{--die-small:29px;gap:5px}
+ .hud .rival-cast b,.hud .rival-cast small{font-size:13px}
 }
-@media (min-aspect-ratio: 27/25) and (max-height: 660px) and (max-width: 804px) {
-  .hud .identity { width: min(322px, calc(100vw - 229px)) }
-  .hud .turn-badge {
-    left: auto; right: max(137px, calc(50vw - 153px)); top: 6px; width: 82px;
-    flex-direction: column; transform: none; gap: 1px; padding: 6px 3px; font-size: 14px; border-radius: 16px;
-  }
-  .hud .turn-badge b { border: 0; padding: 0 }
-  .hud .turn-badge:not(:disabled):active { transform: translateY(2px) }
+@media(max-height:469px) and (min-aspect-ratio:27/25) and (max-width:689px){
+ .match{--summary:157px}
+ .hud{--portrait:30px}
+ .hud .identity{display:grid;gap:0}
+ .hud .identity .p-info{padding:0}
+ .hud .identity .stock span{font-size:15px}
+ .hud .identity .stores,.hud .identity .stock{min-height:22px}
+ .hud .identity .yield{bottom:-9px}
+ .hud .turn-notice .rival-cast>.avatar{display:none}
 }
-@media (min-aspect-ratio: 27/25) and (max-height: 469px) and (max-aspect-ratio: 39/20) {
-  .hud { --rail: clamp(76px, calc(50vw - 50vh - 4px), 102px) }
-  .hud .crew, .hud .end-cluster { width: var(--rail); bottom: 6px; gap: 6px }
-  .hud .crew { left: 5px }
-  .hud .end-cluster { right: 5px }
-  .hud .roster {
-    display: grid; width: 100%; padding: 3px; border-radius: 15px; gap: 3px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .hud .roster :is(.unit,.buff) { gap: 2px; min-width: 0; min-height: clamp(33px, 11vh, 42px); padding: 2px }
-  .hud .roster .buff { font-size: 14px; gap: 1px }
-  .hud .roster .buff .i { width: 13px }
-  .hud .crew .verbs { flex-direction: column; width: 100%; gap: 4px }
-  .hud .crew .verbs .nav-game, .hud .crew .verbs .spell-btn {
-    width: 100%; min-height: clamp(36px, 11.6vh, 43px); padding: 5px 3px; font-size: 15px;
-  }
-  .hud .rivals { flex-direction: column; top: 61px; right: calc(5px + var(--rail)/2); transform: translateX(50%) }
-  .hud .rivals .opp .avatar { width: clamp(33px, 10.5vh, 41px); height: clamp(33px, 10.5vh, 41px) }
-  .hud .end-cluster .end { width: 100%; min-width: 0; line-height: 1.04; padding: 7px 4px; font-size: 15px }
-  .hud .end-cluster .end .i { display: none }
-  .hud .end-cluster .ap-bar { width: 100%; justify-content: center; padding: 8px 7px }
-  .hud .bot-speed { padding: 4px }
-  .hud .bot-speed > :is(span,svg) { display: none }
-}
-@media (min-aspect-ratio: 27/25) and (max-width: 536px) {
-  .hud .identity .player-name > .avatar { display: none }
-}
-@media (min-aspect-ratio: 27/25) and (max-aspect-ratio: 31/20) and (max-height: 469px) {
-  .hud .roster .unit:has(em) b { display: none }
-}
-@media (min-aspect-ratio: 27/25) and (max-aspect-ratio: 71/50) and (max-height: 469px) {
-  .hud { --rail: clamp(54px, calc(50vw - 54vh + 18px), 68px) }
-  .hud .roster { width: 70px; padding: 2px; gap: 2px }
-  .hud .roster .buff { padding-inline: 0; font-size: 13px }
-  .hud .end-cluster .end, .hud .crew .verbs .nav-game { padding-inline: 2px; font-size: 14px }
-}
-@media (min-aspect-ratio: 27/25) and (max-aspect-ratio: 13/10) and (max-height: 469px) {
-  .hud .crew { top: 65px; bottom: auto }
-  .hud .crew .verbs .nav-game .i { display: block }
-  .hud .crew .verbs .nav-game span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
-}
-
-/* Portrait. Leave room between the status card and the round indicator. */
-@media (max-aspect-ratio: 27/25) and (max-width: 415px) {
-  .hud .identity .player-name > .i { display: none }
-}
-@media (max-aspect-ratio: 1/1) and (max-height: 705px) {
-  .hud .turn-badge { top: 116px }
-}
-@media (max-aspect-ratio: 1/1) and (max-height: 570px) {
-  .hud .identity { top: 5px; padding-block: 4px; gap: 1px }
-  .hud .identity .avatar { width: 34px; height: 34px }
-  .hud .identity .p-info { gap: 0 }
-  .hud .identity .stock { margin: 0; padding-block: 2px }
-  .hud .identity .stock:has(.earning) { padding-bottom: 7px }
-  .hud .identity .yield { font-size: 10px; padding: 1px 3px; bottom: -5px }
-  .hud .identity .s-ico { height: 20px }
-  .hud .map-tools { top: 5px }
-  .hud .rivals { top: 44px }
-  .hud .turn-badge { top: 89px }
-}
-@media (max-aspect-ratio: 1/1) and (max-width: 359px) {
-  .hud .identity .scoreline { gap: 5px }
-  .hud .identity .scoreline > span:nth-child(2) img { margin-right: 1px }
-}
-
-/* A second control for zoom and recentering on taller touch screens. */
-@media (max-aspect-ratio: 7/10) and (min-height: 600px) {
-  .hud { --camera-top: 114px }
-  .hud:has(.camera-tools) .turn-badge { top:var(--camera-top); left:10px; height:37px; transform:none; padding:6px 12px; font-size:15px }
-  .hud:has(.camera-tools) .turn-badge:active { transform:translateY(2px) }
-  .hud .camera-tools { display:flex; flex-direction:row; top:var(--camera-top); right:10px; transform:none; padding:2px 4px; height:37px }
-  .hud .camera-tools .ib { width:36px; height:32px; border-radius:14px }
-  .hud .camera-tools .ib:last-child { margin:0 0 0 4px }
-  .hud .camera-tools .ib:last-child:before { top:7px; left:-2px; width:1px; height:18px }
-}
-@media (max-aspect-ratio:7/10) and (min-height:600px) and (max-width:359px) {
-  .hud:has(.camera-tools) .turn-badge { padding:5px 8px; gap:5px; font-size:14px }
-  .hud .camera-tools .ib { width:31px }
+@media(max-height:469px) and (min-aspect-ratio:27/25) and (max-width:499px){
+ .hud .turn-badge{flex-direction:column;gap:1px}
+ .hud .turn-badge i{display:none}
+ .hud .turn-notice .rival-cast{--die-small:24px}
 }

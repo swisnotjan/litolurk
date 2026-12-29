@@ -1,0 +1,275 @@
+/* A real print has a fixed crop. Only its window changes shape. */
+.card-print{position:relative;display:block;overflow:hidden;isolation:isolate;pointer-events:none;background:#227480}
+.card-print i{position:absolute;inset:auto;top:50%;left:50%;width:101.5%;aspect-ratio:3/2;transform:translate(-50%,-50%);overflow:hidden}
+.card-print i>img{max-width:none;width:300%;height:200%;position:absolute}
+.card-back{display:inline-grid;flex:none;place-items:center;position:relative;overflow:hidden;aspect-ratio:2/3;width:30px;
+ background:#8d2516 var(--card-backs) 0 center/200% 100% no-repeat;border-radius:8% / 5.34%;
+ box-shadow:inset 0 0 0 1px #ffdd89c4,0 1px 0 #f7c373,1px 3px 4px #07162884}
+.card-back.decay{background-position:100% center;background-color:#382462}
+#stage .card-back .seal{position:absolute;inset:48% auto auto 50%;transform:translate(-50%,-50%);width:46%;height:auto;object-fit:contain}
+/* At icon size show the same stock and large seal without the full engraving. */
+:is(.branch,.dock-bar) .card-back{background-image:none;background-color:#a63817;box-shadow:inset 0 0 0 1px #ffda7a,inset 0 0 0 3px #822913,0 1px 0 #f7c373,1px 3px 4px #07162884}
+:is(.branch,.dock-bar) .card-back.decay{background-color:#503479;box-shadow:inset 0 0 0 1px #ead0ff,inset 0 0 0 3px #34234f,0 1px 0 #be9ddc,1px 3px 4px #07162884}
+#stage :is(.branch,.dock-bar) .card-back .seal{width:94%;top:50%}
+.branch .card-back{width:18px;transform:rotate(-8deg);margin:0 3px 1px 2px}
+.branch>b{white-space:nowrap}
+.branch:hover .card-back{transform:translateY(-1px) rotate(2deg)}
+.dock.deck .dock-bar .card-back{margin:0 7px 3px 3px;transform:rotate(-7deg);width:33px}
+#stage .deck-index article{display:grid;grid-template-columns:clamp(75px,7vw,100px) minmax(0,1fr);column-gap:13px;align-items:start;padding-block:12px}
+#stage .deck-index .card-print{grid-row:1/3;align-self:start;aspect-ratio:1.52;border-radius:9px;box-shadow:0 2px 6px #04142270,0 0 0 1px #ffc05f8c}
+#stage .deck.faded .card-print{box-shadow:0 2px 6px #04142270,0 0 0 1px #d5b6fb91}
+#stage .deck.faded h3{color:#ebd5ff}
+#stage .deck-index h3{align-self:end}
+#stage .deck-index h3 small{font-size:16px;color:#c5e0dc}
+@media(max-height:500px),(max-width:780px){
+ .branch .card-back{width:14px;margin-inline:2px}
+ .dock.deck .dock-bar .card-back{width:23px}
+ #stage .deck-index article{grid-template-columns:61px minmax(0,1fr);column-gap:10px;padding-block:8px}
+ #stage .deck-index .card-print{border-radius:7px}
+}
+@media(max-width:350px){
+ #stage .deck-index article{grid-template-columns:56px minmax(0,1fr);column-gap:8px}
+}
+@media(max-height:422px),(max-aspect-ratio:1) and (max-height:622px){
+ .trial .branch .card-back{width:12px;margin:0 1px}
+ .trial .branch>b{gap:2px}
+ .trial .branch>b svg{width:12px;flex-shrink:0}
+ #stage .trial .branch{padding-block:3px}
+}
+@media(max-width:615px) and (min-aspect-ratio:1){
+ .trial.idol .branch.low .card-back{display:none}
+ .trial.idol .bonus-strip span{font-size:12px}
+}
+
+/* Keep the stamped frame independent from the side panels: it has its own
+   shape and type hierarchy, but the same dock and board controls. */
+#stage .dock.playing-card{
+ --stock:#ffecc1;--press:#692d15;--print:#47251f;--faint:#775134;--stamp:#792916;--foil:#b76527;
+ --rim-light:#ffd986;--edge-shadow:#63291b;--glow:#ffa933;--edge-size:clamp(14px,2.1dvh,21px);
+ align-items:center;overflow:visible;
+}
+#stage .dock.playing-card.faded{--stock:#f4e7fd;--press:#40205e;--print:#362141;--faint:#644773;--stamp:#46286a;--foil:#8368a2;
+ --rim-light:#dfcbff;--edge-shadow:#362049;--glow:#b171ff}
+#stage .dock.playing-card .panel{
+ position:relative;isolation:isolate;align-self:center;gap:0;animation:none;
+ color:var(--print);width:min(100%,clamp(335px,46.6dvh,440px));padding:var(--edge-size);
+ background:var(--stock) var(--card-stock) 0 50% / 200% 100% no-repeat;
+ border:0;border-radius:17px;box-shadow:0 0 0 1px var(--rim-light),0 3px 0 1px var(--edge-shadow),0 4px 0 1px var(--rim-light),0 24px 40px #03142675,0 4px 12px #03142655;
+}
+#stage .dock.playing-card.faded .panel{background-position:100% center}
+#stage .playing-card .panel>.card-print{flex:1 999 auto;aspect-ratio:1.42;min-height:min(104px,12dvh);max-height:35dvh;
+ border-radius:12px 12px 20% 20% / 12px 12px 10% 10%;box-shadow:0 0 0 1px var(--foil),0 3px 0 var(--rim-light),0 4px 0 var(--foil)}
+#stage .playing-card:not(.mini) .panel>.card-print{container-type:size}
+#stage .playing-card:not(.mini) .panel>.card-print i{width:107.5%;width:max(107.5%,153cqh)}
+#stage .playing-card .panel>.card-print:after{content:'';position:absolute;inset:0;box-shadow:inset 0 2px 9px #24152c42;pointer-events:none;border-radius:inherit}
+#stage .dock.playing-card .panel .dock-bar{display:block;text-align:center;padding:clamp(13px,2.4dvh,23px) 2px 0;background:none;border:0;min-height:auto}
+#stage .playing-card .dock-bar .card-origin,#stage .dock.playing-card .panel .dock-bar .fold-panel{
+ position:absolute;z-index:1;top:calc(var(--edge-size) + 7px);display:inline-flex;align-items:center;
+ color:#fff1cf;background:#1f1625df;box-shadow:inset 0 0 0 1px #ffe0af80,0 2px 5px #1e183848}
+#stage .playing-card .dock-bar .card-origin{
+ left:calc(var(--edge-size) - 5px);max-width:calc(100% - var(--edge-size) * 2 - 49px);
+ min-height:34px;gap:5px;padding:2px 12px 2px 4px;border-radius:9px 18px 18px 9px;text-align:left;line-height:1.05;font-size:15px;margin:0;
+}
+#stage .playing-card:not(.mini) .dock-bar .card-origin{background:color-mix(in srgb,var(--stamp) 95%,transparent);box-shadow:inset 0 0 0 1px var(--rim-light),0 2px 0 var(--edge-shadow),0 3px 7px #20112e66}
+#stage .playing-card .dock-bar .gem{animation:none;flex:none;width:29px;height:29px;object-fit:contain;filter:none}
+#stage .dock.playing-card .panel .dock-bar .fold-panel{right:calc(var(--edge-size) + 7px);width:38px;height:38px;min-height:38px}
+#stage .dock.playing-card .panel .dock-bar .fold-panel:hover{background:#113146}
+#stage .dock.playing-card .dock-bar h2{color:var(--press);font-size:clamp(22px,3.8dvh,33px);letter-spacing:.012em;
+ text-align:center;text-wrap:balance;line-height:1.05;text-shadow:0 1px 0 #fff8df;margin:0}
+#stage .dock.playing-card .panel .shore{color:var(--print);gap:clamp(7px,1.3dvh,13px);padding:11px 6px 6px;
+ text-align:center;scrollbar-color:var(--foil) transparent}
+#stage .playing-card .event-rule{font-size:clamp(17px,2.45dvh,21px);line-height:1.18;color:var(--print);text-wrap:balance}
+#stage .playing-card .offer-prompt{font-size:19px;color:var(--print);line-height:1.09;margin:0}
+#stage .playing-card .check-recap{font-size:15px;line-height:1.08;justify-content:center;gap:5px;color:var(--faint);
+ padding:0 0 9px;border-bottom:1px solid color-mix(in srgb,var(--foil) 36%,transparent)}
+#stage .playing-card .check-recap>span{color:#165c42}
+#stage .playing-card .check-recap>span.negative{color:#922232}
+#stage .playing-card .precursor{color:var(--faint);font-size:15px;line-height:1.1;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+#stage .playing-card .gains{color:#135944}
+#stage .playing-card.faded .gains,#stage .playing-card .gains .negative{color:#90223a}
+#stage .playing-card .gains>span{font-size:clamp(18px,2.6dvh,22px);justify-content:center;gap:6px;line-height:1.17}
+#stage .playing-card .gains .res{font-size:23px;color:inherit}
+#stage .playing-card .gains .res-pic{width:41px;height:41px}
+#stage .playing-card .caution{color:#862638;line-height:1.12;text-wrap:balance}
+#stage .playing-card .panel .foot-actions{justify-content:center;background:none;border:0;padding:9px 6px 6px}
+#stage .playing-card .panel :is(.gold,.warn){font-size:19px;min-height:47px;line-height:1.13;color:#fff4d6;background:var(--stamp);
+ border:1px solid var(--edge-shadow);border-radius:14px;box-shadow:inset 0 0 0 2px var(--stamp),inset 0 0 0 3px #ffda8975,0 3px 0 var(--edge-shadow);padding:10px 12px}
+#stage .playing-card .panel :is(.gold,.warn):not(:disabled):hover{background:var(--press);color:#fffce2;transform:translateY(-1px)}
+#stage .playing-card .panel :is(.gold,.warn):disabled{background:#584958;color:#fff2dd;opacity:.76;filter:none}
+#stage .playing-card :focus-visible{outline:2px solid #185260;outline-offset:2px}
+#stage .playing-card .dock-bar:focus-visible{outline:0}
+#stage .playing-card .fold-panel:focus-visible{outline-color:#fff7c0}
+#stage .playing-card .event-options{padding-bottom:2px}
+#stage .playing-card .event-options button.effect-option{
+ color:var(--print);background:#fffaf08c;border:1px solid color-mix(in srgb,var(--foil) 67%,transparent);
+ min-height:46px;padding:7px 11px;border-radius:12px;box-shadow:0 2px 0 color-mix(in srgb,var(--foil) 50%,transparent);
+}
+#stage .playing-card .event-options .wide{justify-content:center}
+#stage .playing-card .event-options button.effect-option.wide.alternative{background:#e2efd2;border-color:#639777;color:#1a4939}
+#stage .playing-card .event-options .effect-option:hover,
+#stage .playing-card .event-options .effect-option.picked{
+ background:#ffdf92;border-color:var(--stamp);box-shadow:inset 0 0 0 1px var(--stamp),0 2px 0 var(--stamp);color:#442013;
+}
+#stage .playing-card .payment .stock-change,#stage .playing-card .after-cost i,#stage .playing-card .event-options .stock-change.minus{color:#892238}
+#stage .playing-card .after-cost b,#stage .playing-card .after-cost small,#stage .playing-card .event-options .stock-change.plus{color:#165540}
+#stage .playing-card .effect-preview,#stage .playing-card .stock-change,
+#stage .playing-card .effect-preview .rate-change{color:var(--press)}
+#stage .playing-card .next-battle{color:#145944}
+#stage .playing-card .next-battle.doomed{color:#852138}
+#stage .playing-card .before-battle .effect-option:has(.doomed){background:#ffdfd6;border-color:#a54c46}
+#stage .playing-card .before-battle .effect-option:has(.doomed):hover{background:#ffc9a9;border-color:#86372a}
+#stage .playing-card .shore .gold{margin-bottom:3px}
+#stage .playing-card .queued-fight{background:#223847;color:#fff7d1}
+#stage .playing-card .queued-fight.lack{background:#642736;color:#fff1dd}
+
+@media(max-aspect-ratio:1/1){
+ #stage.situ #modal>.veil.dock.playing-card{bottom:max(9px,env(safe-area-inset-bottom))}
+ #stage .dock.playing-card .panel{width:min(calc(100% - 18px),clamp(321px,40.5dvh,394px));max-height:calc(var(--sheet) - 13px)}
+ #stage .playing-card .panel>.card-print{max-height:min(23.5dvh,223px)}
+ #stage .dock.playing-card{--edge-size:13px}
+ #stage .dock.playing-card .panel .dock-bar{padding-top:13px}
+ #stage .dock.playing-card .dock-bar h2{font-size:24px}
+ #stage .dock.playing-card .panel .shore{gap:7px;padding:8px 4px 4px}
+ #stage .playing-card .event-options{gap:7px}
+ #stage .playing-card .panel .foot-actions{padding:7px 4px 5px}
+ #stage .playing-card .panel :is(.gold,.warn){font-size:18px;min-height:44px}
+}
+@media(max-height:700px),(max-width:640px){
+ #stage .dock.playing-card{--edge-size:12px}
+ #stage .dock.playing-card .panel{border-radius:14px}
+ #stage .playing-card .panel>.card-print{min-height:74px}
+ #stage .dock.playing-card .panel .dock-bar{padding-top:12px}
+ #stage .playing-card .dock-bar .card-origin{font-size:14px;min-height:30px}
+ #stage .playing-card .dock-bar .gem{width:26px;height:26px}
+ #stage .dock.playing-card .dock-bar h2{font-size:23px}
+ #stage .dock.playing-card .panel .shore{gap:7px;padding:7px 3px 4px}
+ #stage .playing-card .event-rule{font-size:16px}
+ #stage .playing-card .offer-prompt{font-size:17px}
+ #stage .playing-card .precursor,#stage .playing-card .check-recap{font-size:14px}
+ #stage .playing-card .check-recap{padding-bottom:6px}
+ #stage .playing-card .panel .foot-actions{padding:5px 3px}
+ #stage .playing-card .panel :is(.gold,.warn){min-height:42px;font-size:17px;padding:8px 11px}
+ #stage .playing-card .event-options button.effect-option{min-height:43px;padding:6px 9px}
+}
+@media(max-height:530px),(max-height:730px) and (max-aspect-ratio:1),(max-width:735px) and (min-aspect-ratio:1){
+ #stage .dock.playing-card .panel .shore{gap:6px}
+ #stage .playing-card .event-options{gap:5px}
+ #stage .playing-card .event-options button.effect-option{min-height:39px;font-size:16px;padding:5px 8px;gap:4px}
+ #stage .playing-card .event-options .pic,#stage .playing-card .event-options .res-pic{width:22px;height:22px}
+ #stage .playing-card .event-options .stock-change .res-pic{width:18px;height:18px}
+ #stage .playing-card .gains .res{font-size:19px}
+ #stage .playing-card .gains .res-pic{width:26px;height:26px}
+ #stage .playing-card .gains>span{font-size:17px}
+}
+/* On short displays give the choices priority. A smaller print stays by the
+   title, with the picture and identity still visible above the fold. */
+#stage .dock.playing-card.mini{--edge-size:10px}
+#stage .dock.playing-card.mini .panel>.card-print{
+ position:absolute;top:calc(var(--edge-size) + 1px);left:calc(var(--edge-size) + 1px);
+ width:53px;height:48px;min-height:0;max-height:none;aspect-ratio:auto;border-radius:8px;box-shadow:0 0 0 1px var(--foil)}
+#stage .dock.playing-card.mini .card-print i{height:102%;width:auto}
+#stage .dock.playing-card.mini .panel .dock-bar{padding:0 36px 0 62px;min-height:50px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px}
+#stage .dock.playing-card.mini .dock-bar h2{text-align:left;font-size:19px}
+#stage .dock.playing-card.mini .dock-bar .card-origin{position:static;background:none;color:var(--faint);box-shadow:none;
+ padding:0;width:100%;max-width:none;min-height:0;line-height:1.04;font-size:14px}
+#stage .dock.playing-card.mini .dock-bar .gem{width:19px;height:19px}
+#stage .dock.playing-card.mini .panel .dock-bar .fold-panel{right:11px;top:13px;width:34px;height:34px;min-height:34px;color:var(--stamp);box-shadow:none;background:#fff9e854}
+#stage .dock.playing-card.mini .panel .dock-bar .fold-panel:hover{background:#ffcf80;color:#412214}
+#stage .dock.playing-card.mini .panel .dock-bar .fold-panel:focus-visible{outline-color:var(--press)}
+@media(max-height:380px),(max-aspect-ratio:1) and (max-height:575px){
+ #stage .dock.playing-card.mini .panel .shore{padding:5px 2px 3px;gap:4px}
+ #stage .dock.playing-card.mini .event-options button.effect-option{min-height:36px;font-size:15px;padding:4px 6px}
+ #stage .dock.playing-card.mini .event-options button.effect-option .next-battle{font-size:14px}
+ #stage .playing-card .panel .foot-actions{padding:5px 2px 3px}
+ #stage .playing-card .panel :is(.gold,.warn){min-height:36px;font-size:16px;padding:6px 8px}
+}
+
+/* The pack has no input targets and never contains another face. */
+#transfers .card-flight,#transfers .draw-light{position:absolute;inset:0;pointer-events:none}
+.card-flight{--shine:#ffe7a7;--flash:#ffc46370}
+.card-flight.decay{--shine:#e8c2ff;--flash:#b16cff8a}
+.draw-light{opacity:0;background:radial-gradient(ellipse at 63% 49%,var(--flash),#06122242 36%,#030f22bb 93%)}
+@media(max-aspect-ratio:1){.draw-light{background:radial-gradient(ellipse at 50% 49%,var(--flash),#06122242 45%,#030f22bb 93%)}}
+.card-flight .stack,.card-flight .lifted{position:absolute;inset:0 auto auto 0;will-change:transform;pointer-events:none}
+.card-flight .stack{opacity:0;aspect-ratio:2/3}
+.card-flight .stack .card-back,.card-flight .lifted .card-back{position:absolute;inset:0;width:100%;height:100%;
+ box-shadow:inset 0 0 0 2px var(--shine),0 3px 0 #482235,0 5px 0 1px var(--shine),0 13px 15px #10142a8a}
+.card-flight .stack .card-back:first-child{transform:translateY(calc(10% * var(--fan))) rotate(calc(-9deg * var(--fan)))}
+.card-flight .stack .card-back:nth-child(2){transform:translateY(calc(7% * var(--fan))) rotate(calc(-4deg * var(--fan)))}
+.card-flight .stack .card-back:nth-child(3){transform:translateY(calc(4% * var(--fan))) rotate(calc(5deg * var(--fan)))}
+.card-flight .lifted{visibility:hidden}
+.card-flight .lifted .card-back{box-shadow:inset 0 0 0 2px var(--shine),0 2px 0 1px var(--shine),0 34px 46px #0f123580,0 0 34px var(--flash)}
+#stage .playing-card.dealing .panel{will-change:transform;pointer-events:none;backface-visibility:hidden}
+#stage .playing-card.dealing .show-card{position:absolute;z-index:3;display:block;cursor:pointer;pointer-events:auto;
+ padding:0;border:0;background:none;color:transparent;transition:none;transform:none;outline-offset:3px}
+#stage .playing-card .show-card:focus-visible{outline:none}
+#stage:has(.show-card:focus-visible) :is(.card-flight .lifted .card-back,.playing-card.dealing.face-up .panel){outline:2px solid #fff9cc;outline-offset:6px}
+.card-flight .lifted .card-back:after,#stage .playing-card.dealing.face-up .panel:after{content:'';position:absolute;inset:-1px;z-index:3;
+ pointer-events:none;background:linear-gradient(115deg,transparent 35%,#fff5ce2e 43%,#fffde28c 49%,#fffbdd21 57%,transparent 66%);
+ transform:translateX(-84%);animation:turn-gloss .58s cubic-bezier(.15,.55,.3,.85) both}
+.card-flight .lifted .card-back:after{animation-duration:.42s;animation-delay:.19s}
+@keyframes turn-gloss{from{transform:translateX(-84%);opacity:.28}55%{opacity:.9}to{transform:translateX(84%);opacity:0}}
+/* One source, one destination, one amount. Both rows show the exact
+   resulting stock. Range input is native and keeps pointer capture. */
+.trade-picker{display:grid;gap:8px;line-height:1.04;font-size:17px}
+.trade-line,.trade-amount{display:grid;align-items:center;gap:6px;grid-template-columns:4.8em minmax(0,1fr) 4em}
+.trade-line b{justify-self:start}
+.trade-res{display:flex;gap:4px;justify-content:center;align-items:center}
+.trade-res .choice{padding:0;min-width:0;flex:0 1 43px;min-height:43px;box-shadow:inset 0 0 0 1px #bde2e346}
+.trade-res .pic{width:min(27px,100%);height:27px}
+.trade-res .choice:disabled{opacity:.32;filter:grayscale(.45)}
+#stage .playing-card .trade-res .choice{background:#fffcf785;box-shadow:inset 0 0 0 1px #bc8e70}
+#stage .playing-card .trade-res .choice[aria-pressed=true]{background:#ffd47d;box-shadow:inset 0 0 0 2px var(--stamp),0 2px 0 var(--foil)}
+#stage .playing-card .trade-res .choice:enabled:hover{box-shadow:inset 0 0 0 2px var(--stamp)}
+.trade-delta{display:inline-flex;gap:2px;justify-content:flex-end;align-items:center;font-size:18px}
+.trade-delta strong{color:#ffb997}
+.trade-line+.trade-line strong{color:#b4ffdb}
+#stage .playing-card .trade-delta strong{color:#962b22}
+#stage .playing-card .trade-line+.trade-line strong{color:#135b46}
+.trade-amount{gap:10px;grid-template-columns:minmax(0,1fr) 4em}
+.trade-amount input[type=range]{width:100%;margin:0;height:37px;touch-action:pan-y;--rail:#031924;--knob:#ffdb83;--stroke:#402108}
+.playing-card .trade-amount input[type=range]{--rail:#d9b795;--knob:#81341a;--stroke:#65260f}
+.trade-amount input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--knob) var(--pct),var(--rail) var(--pct))}
+.trade-amount input[type=range]::-moz-range-track{background:linear-gradient(90deg,var(--knob) var(--pct),var(--rail) var(--pct))}
+.trade-amount input[type=range]::-webkit-slider-thumb{height:23px;width:23px;margin-top:-8px;border:2px solid var(--stroke);background:var(--knob);box-shadow:0 0 0 1px #ffe5b6,0 2px 4px #190c3540}
+.trade-amount input[type=range]::-moz-range-thumb{height:20px;width:20px;border:2px solid var(--stroke);background:var(--knob);box-shadow:0 0 0 1px #ffe5b6,0 2px 4px #190c3540}
+.trade-amount output{text-align:right;font-size:18px}
+#stage .playing-card .panel .foot-actions .trade-pass{color:var(--stamp);font-size:16px;padding:7px;min-width:0}
+#stage .playing-card .panel .foot-actions .trade-pass:hover{background:#b5561b1a}
+#stage .playing-card .panel .foot-actions .confirm-trade{padding-inline:6px}
+@media(max-height:520px),(max-width:780px){
+ .trade-line,.trade-amount{gap:4px;font-size:15px}
+ .trade-res .choice{min-height:38px;flex-basis:42px}
+ .trade-delta,.trade-amount output{font-size:16px}
+ .trade-picker{gap:6px}
+}
+@media(max-height:425px),(max-width:345px){
+ .trade-line{grid-template-columns:4.13em minmax(0,1fr) 3.8em;font-size:14px;gap:3px}
+ .trade-res .choice{min-height:35px}
+ .trade-res .pic{width:min(100%,24px);height:24px}
+ .trade-res{gap:3px}
+ .trade-delta{gap:0;font-size:15px}
+ .trade-amount input[type=range]{height:32px}
+ #stage .playing-card .panel .foot-actions .confirm-trade svg{display:none}
+ #stage .playing-card .panel .foot-actions .trade-pass{font-size:15px;padding-inline:4px}
+}
+/* Put the reveal above the corner controls for the half second in which
+   the print crosses them. On the board, the menu never moves. */
+#stage.situ #modal>.veil.dock.playing-card.dealing{z-index:3}
+#stage .playing-card.dealing .fold-panel{visibility:hidden}
+.playing-card .touch-print{z-index:2;position:absolute;cursor:pointer;pointer-events:auto;border-radius:16px;will-change:transform}
+#stage .playing-card .prize{flex-direction:column;gap:5px;line-height:1.13;color:var(--press);text-wrap:balance}
+#stage .playing-card .prize b{display:flex;align-items:center;gap:7px;line-height:1;font-size:clamp(28px,4.7dvh,43px);color:#106350}
+#stage .playing-card .prize b svg{width:.9em;height:.9em}
+@media(min-height:621px) and (min-aspect-ratio:1),(min-height:701px) and (max-aspect-ratio:1){
+ #stage .dock.playing-card:not(.mini):not(:has(.event-options,.trade-picker,.queued-fight)) .panel{min-height:min(100%,clamp(413px,65dvh,610px))}
+ #stage .dock.playing-card:not(.mini):not(:has(.event-options,.trade-picker,.queued-fight)) .shore{flex:1 1 auto;justify-content:safe center;padding-block:14px}
+}
+@media(min-height:701px) and (max-aspect-ratio:1){
+ #stage .dock.playing-card:not(.mini):not(:has(.event-options,.trade-picker,.queued-fight)) .panel{min-height:min(calc(var(--sheet) - 13px),clamp(383px,52dvh,505px))}
+}
+@media(max-height:460px),(max-aspect-ratio:1) and (max-height:590px){
+ #stage .playing-card .prize{flex-direction:row;gap:7px}
+ #stage .playing-card .prize b{font-size:21px;white-space:nowrap;gap:3px}
+ #stage .playing-card .prize b svg{width:20px;height:20px}
+}

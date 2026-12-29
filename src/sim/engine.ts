@@ -1,5 +1,5 @@
 import {
-  ACTIONS_PER_TURN, BLESSING_COUNTS, DECAY_COUNTS, IDOL_GOAL, MAX_UNITS, RECRUIT_COST, RESOURCES,
+  ACTIONS_PER_TURN, BLESSING_COUNTS, DECAY_COUNTS, IDOL_GOAL, IDOL_TARGET, MAX_UNITS, RECRUIT_COST, RESOURCES,
   WAIT_TURNS, XP_GOAL, all, buildAP, buildCost, cap, covers, idolBonus, idolCost, isResource, upgradeCost,
 } from './constants'
 import { d6, deck, shuffle } from './random'
@@ -173,7 +173,7 @@ function idol(g: Game, u: Unit, observe?: Observe): void {
   const dice = funded ? [d6(g), d6(g)] : []
   const bonus = idolBonus(p)
   p.diaries = 0
-  const success = funded && dice[0]! + dice[1]! + bonus > 8
+  const success = funded && dice[0]! + dice[1]! + bonus >= IDOL_TARGET
   const amount = success ? d6(g) : 0
   log(g, 'idol', { kind: 'idol', unit: u.id, tile: u.pos, dice, bonus, success, amount })
   if (success) {

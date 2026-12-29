@@ -32,7 +32,7 @@ export function installArt(){
   icon.href=art('idol-2')
   document.head.append(icon)
   const root=document.documentElement
-  for (const id of ['cover','faces','sea','slate']) root.style.setProperty('--'+id,'url("'+art(id,'webp')+'")')
+  for (const id of ['cover','faces','sea','slate','card-backs','card-stock']) root.style.setProperty('--'+id,'url("'+art(id,'webp')+'")')
   const cover=new Image()
   cover.src=art('cover','webp')
   return Promise.allSettled([document.fonts.load('22px Harlampy'), cover.decode()])

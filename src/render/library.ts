@@ -8,7 +8,14 @@ import type {TileKind} from '../sim'
 import {objects} from './catalog'
 export {kinds} from './catalog'
 
-/** Runtime library retains the source materials. Only Team materials are instanced per side. */
+// Diffuse tints are applied once per GLB material. In particular the nearer
+// palm crowns and rock faces frame the field in the blues of the shaded coast.
+const shoreTint:Record<string,string>={
+  'palm-arch':'#80c1b6','palm-straight':'#96cbbb',boulders:'#94b1bf',
+  'rock-moss':'#73b5ab',rock:'#87aec9',islet:'#c6bea8',lily:'#6bd4b2'
+}
+
+/** Source materials are shared. Only Team materials are instanced per side. */
 export class Library{
   models=new Map<string,GLTF>()
   maps=new Map<string,T.Texture>()
@@ -33,10 +40,23 @@ export class Library{
         try{
           const gltf=await this.loader.loadAsync(asset('models/'+name+'.glb'))
           this.models.set(name,gltf)
+          const seen=new Set<T.Material>()
           gltf.scene.traverse(n=>{
             if(n instanceof T.Mesh){
               n.castShadow=true;n.receiveShadow=true
               if(n instanceof T.SkinnedMesh)n.frustumCulled=false
+              for(const m of Array.isArray(n.material)?n.material:[n.material]){
+                if(!(m instanceof T.MeshStandardMaterial)||seen.has(m))continue
+                seen.add(m)
+                if(shoreTint[name])m.color.multiply(new T.Color(shoreTint[name]))
+                if(m.name==='Cascade'||m.name==='Spray')m.emissiveIntensity=1.65
+                if(m.name==='TempleStone')m.emissive.set('#39200e')
+                if(m.name==='Enamel')m.roughness=.43
+                if(name==='explorer'&&m.name==='rogue_texture'){
+                  m.emissiveMap=m.map
+                  m.emissive.set('#8d7565')
+                }
+              }
             }
           })
           const size=new T.Box3().setFromObject(gltf.scene).getSize(new T.Vector3())
@@ -44,8 +64,8 @@ export class Library{
         }catch(e){console.warn('Missing model',name,e)}
         progress?.(++done/group.length)
       })
-      const imgs=['sea','slate','light','flare','star','smoke','circle','soft'].map(async name=>{
-        const tex=await this.imageLoader.loadAsync(art(name,['sea','slate'].includes(name)?'webp':'png'))
+      const imgs=['sea','slate','cover','light','flare','star','smoke','circle','soft'].map(async name=>{
+        const tex=await this.imageLoader.loadAsync(art(name,['sea','slate','cover'].includes(name)?'webp':'png'))
         tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
         this.maps.set(name,tex)
       })
@@ -74,6 +94,9 @@ export class Library{
         if(!this.shared.has(key)){
           const local=mat.clone() as T.MeshStandardMaterial
           local.color.set(palette[team])
+          // A lighter canvas leaves the team's hoods distinct when all three
+          // explorers are standing shoulder to shoulder in front of the tent.
+          if(name==='camp')local.color.lerp(new T.Color('#edca91'),.6)
           this.shared.set(key,local)
         }
         return this.shared.get(key)!
@@ -108,17 +131,25 @@ export class Library{
     const key='stone'+choice+spent
     if(!this.shared.has(key)){
       const closed=type===null
-      const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,metalness:.015})
+      const material=new T.MeshStandardMaterial({vertexColors:true,roughness:closed?.68:.71,metalness:.015})
       // Colour from the original palette on occupied tiles. The miniatures carry their glyph.
       if(closed||type==='empty'||type==='camp'){
         const src=closed?this.maps.get('slate'):this.texture(choice,tilePic(type==='camp'?'empty':type,type==='camp'?0:i))
         material.map=src??null
-        material.color.set(closed?'#e7e1ff':'#ebf3cf')
+        // Keep the engraved wave and brushwork of the painted slate. The
+        // instance tint supplies its position in the light across the table.
+        if(closed){
+          material.color.setRGB(.19,1.54,1.19)
+          material.map?.repeat.set(.89,.89)
+          material.map?.offset.set(.055,.055)
+          material.bumpMap=material.map
+          material.bumpScale=.095
+        }else material.color.set('#c1dbc8')
       }else{
-        const tones:Record<string,string>={spirit:'#78ab94',idol:'#344664',wood:'#b3bd54',ore:'#5293b6',food:'#f2cf79',
-          obstacle:'#c78d60',village:'#bbd95d',ruins:'#bed267',burial:'#9b83ca',altar:'#7acdc5',magic:'#66bdd6',fertility:'#edca6d',rift:'#af6256',lightning:'#7352bd',cache:'#4eafae'}
+        const tones:Record<string,string>={spirit:'#639c88',idol:'#192e47',wood:'#8aaf5b',ore:'#5085a1',food:'#e0bd79',
+          obstacle:'#a97253',village:'#9fbd64',ruins:'#99b96b',burial:'#826e9c',altar:'#68b4ac',magic:'#51a5ba',fertility:'#cfaa58',rift:'#995449',lightning:'#55488a',cache:'#3e949e'}
         material.color.set(tones[type]||'#86b583')
-        if(spent)material.color.lerp(new T.Color('#568e85'),.31)
+        if(spent)material.color.lerp(new T.Color('#517b75'),.43)
       }
       this.shared.set(key,material)
     }
@@ -163,9 +194,9 @@ export function slab(width:number,h:number,depth:number,rad:number,shade=false){
       const side=Math.max(0,n.getY(i))
       // Project the unmodified artwork across the whole bevel without repeating it on the sides.
       uv.setXY(i,.5+.938*pos.getX(i)/width,.5-.938*pos.getZ(i)/depth)
-      const weight=.43+side*.57
-      const edge=side>.12&&side<.99?.11:0
-      a.push(weight+edge,weight+edge,Math.min(1,weight*1.14+edge))
+      const weight=.31+side*.69
+      const edge=side>.12&&side<.99?.19:0
+      a.push(weight+edge,weight+edge,Math.min(1.13,weight*1.17+edge))
     }
     g.setAttribute('color',new T.Float32BufferAttribute(a,3))
   }

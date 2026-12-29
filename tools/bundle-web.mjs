@@ -9,8 +9,25 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const {objects}=await tsImport('../src/render/catalog.ts',import.meta.url)
+const {newGame,botAction,step,saveGame,loadGame,visibleKind}=await tsImport('../src/sim/index.ts',import.meta.url)
 const active=new Set(objects.map(k=>'models/'+k+'.glb'))
 const root='dist',file='Litolurk-web.zip'
+// A direct link for trying a wager. Replay public rules from a fixed island,
+// never a local player's save. The runtime keeps this tab entirely in memory.
+let match=newGame({seed:'flow-17',players:2,difficulty:'normal',faction:'explorers'})
+const original=await fs.readFile(path.join(root,'index.html'),'utf8')
+for(let n=0;n<550&&match.winner===null;n++){
+  const action=botAction(match,match.active===0?'hard':match.difficulty)
+  if(match.active===0&&match.players[0].idols===1&&action.type==='move'&&
+      visibleKind(match,action.to)==='idol'&&!match.tiles[action.to].spent){
+    const data=saveGame(match)
+    assert.deepEqual(loadGame(data),match)
+    const record=`<script type="application/json" id="playable-example" data-unit="${action.unit}" data-tile="${action.to}">${data.replaceAll('<','\\u003c')}</script>`
+    await fs.writeFile(path.join(root,'encounter.html'),original.replace('</head>',()=>record+'</head>'))
+    break
+  }
+  match=step(match,action)
+}
 const assets={}
 for (const rel of (await fs.readdir(root,{recursive:true})).sort()){
   const key=rel.replaceAll('\\','/')
@@ -21,7 +38,8 @@ for (const rel of (await fs.readdir(root,{recursive:true})).sort()){
   if(!/^[a-zA-Z0-9_./-]+$/.test(key)||key.startsWith('/')||key.includes('..'))throw new Error('Review archive path '+key)
   assets[key]=await fs.readFile(entry)
 }
-for(const k of ['index.html','THIRD-PARTY-NOTICES.txt','fonts/Harlampy-Game.woff2',...active])assert.ok(assets[k]?.length,k)
+for(const k of ['index.html','encounter.html','THIRD-PARTY-NOTICES.txt','fonts/Harlampy-Game.woff2',...active])assert.ok(assets[k]?.length,k)
+assert.ok(assets['encounter.html'].toString('utf8').includes('id="playable-example"'))
 const html=assets['index.html'].toString('utf8')
 for (const [,url] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert.ok(assets[url],url)
 const body=zipSync(assets,{level:7,mtime:new Date(2026,0,1)})

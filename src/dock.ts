@@ -27,7 +27,7 @@ export function dock(title:string,glyph:Glyph|string,body:string,cls:string,clos
     ${footer?`<div class="foot-actions">${footer}</div>`:''}
    </section></div>`
 }
-export function attachDock(overlay:HTMLElement,g:Game,table:boolean,folded:boolean,view:string,staged=false){
+export function attachDock(overlay:HTMLElement,g:Game,folded:boolean,view:string,staged=false){
   const veil=overlay.querySelector<HTMLElement>('.veil')!,panel=veil.querySelector<HTMLElement>('.panel')!
   const title=panel.getAttribute('aria-label')||tr('Выбор','Your choice')
   if(!veil.classList.contains('dock')){
@@ -59,16 +59,29 @@ export function attachDock(overlay:HTMLElement,g:Game,table:boolean,folded:boole
     const root=overlay.parentElement!
     // Fit to the rendered sheet rather than its maximum height. Tiny cards
     // should leave all the remaining height to the island in portrait.
-    const measure=()=>root.style.setProperty('--occupied',panel.offsetHeight+'px')
+    const isPrint=veil.classList.contains('playing-card')
+    let width=0,height=0
+    const measure=()=>{
+      if(isPrint&&(root.clientWidth!==width||root.clientHeight!==height)){
+        width=root.clientWidth;height=root.clientHeight
+        // Measured text, not a list of device models, decides when the
+        // artwork moves beside the title to leave more room for choices.
+        const body=panel.querySelector<HTMLElement>('.shore')!
+        veil.classList.remove('mini')
+        veil.classList.toggle('mini',body.scrollHeight>body.clientHeight+1)
+      }
+      const footSpace=isPrint&&matchMedia('(max-aspect-ratio:1/1)').matches?Math.max(0,parseFloat(getComputedStyle(veil).bottom)||0):0
+      root.style.setProperty('--occupied',Math.ceil(panel.offsetHeight+footSpace)+'px')
+    }
     measure()
     watchPanel=new ResizeObserver(measure)
     watchPanel.observe(panel)
+    if(isPrint)watchPanel.observe(root)
   }
   const p=g.players[0],stock=p.resources
   const score=`<span class="dock-xp">${picture('xp','pic',xpLabel())}${p.xp}<small>/20</small> ${picture('idol-2','idol-pic',label('idol'))}${p.idols}<small>/3</small></span>`
   const before=RESOURCES.map(k=>`<span data-stock="${k}">${picture(k,'pic',label(k))}<b>${stock[k]}</b><small>/${cap(p)}</small></span>`).join('')
   const act=g.active===0&&g.winner===null?`<span class="dock-ap">${icon('bolt',16)}<b>${g.actions}</b><small>${apLabel()}</small></span>`:''
-  const controls=table?'':`<div class="dock-cam hud-plate">${ib('in',tr('Приблизить','Zoom in'),'plus','',18)+ib('out',tr('Отдалить','Zoom out'),'minus','',18)+ib('reset',tr('Общий вид','Reset view'),'reset','',18)}</div>`
   const hideScores=view==='scoreboard'||staged
   const allowStock=view!=='supply'&&!staged
   overlay.insertAdjacentHTML('beforeend',`<aside class="map-strip">
@@ -77,7 +90,7 @@ export function attachDock(overlay:HTMLElement,g:Game,table:boolean,folded:boole
     ${act}
     <button class="dock-goal" data-act="scoreboard" aria-label="${tr('Счёт и цели','Score and goals')}" ${hideScores?'disabled':''}>${score}</button>
     </div>
-    ${controls}${ib('pause',tr('Меню','Menu'),'menu','glass map-pause',20)}
+    ${ib('pause',tr('Меню','Menu'),'menu','glass map-pause',20)}
     </aside>
     ${folded?btn('fold',escape(title),'unfold','restore-dock gold'):''}`)
 }

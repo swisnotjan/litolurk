@@ -172,8 +172,27 @@
  .match .opening .opening-pause{top:8px;right:9px;width:35px;height:35px}
  .match .opening h2{padding-inline:25px;margin-top:3px;font-size:20px}
 }
-.single-readout{position:absolute;right:5%;top:50%;transform:translateY(-50%);display:grid;gap:4px;justify-items:center;line-height:1.05;font-size:15px;color:var(--fog)}
-.single-readout b{color:var(--cream);font-size:30px}
+.trial-target.low strong,.trial-target.low .single-readout b{color:#ffb095}
+.trial-target .single-readout b{color:#a7e6d4}
+.trial-target .verdict{font-size:clamp(15px,2.4dvh,20px);line-height:1.04}
+.trial-target .odds-bar{
+  --miss:#ec8e74;--hit:#79ddba;height:7px;position:relative;
+  border-radius:8px;box-shadow:0 0 0 2px #081c2c7d;
+  background:linear-gradient(to right,var(--miss) var(--cut),var(--hit) var(--cut))
+}
+.trial-target .odds-bar.either{--miss:#7ec2e0}
+.odds-bar::before{content:'';position:absolute;top:50%;left:var(--cut);transform:translate(-50%,-50%);width:3px;height:13px;border-radius:4px;background:#fff2cf;box-shadow:0 0 0 1.5px #0e2d38}
+.trial-target.next-die span{animation:roll-mark .23s var(--ease)}
+.trial.idol .throw-slot.landed .throw-die{filter:drop-shadow(0 1px 5px #ffdb7b63)}
+@keyframes roll-mark{from{transform:translateY(4px);opacity:.5}to{transform:none;opacity:1}}
+@media(max-height:422px),(max-aspect-ratio:1) and (max-height:622px){
+ #stage .trial.idol .trial-target .verdict{max-width:94px;font-size:13px}
+ #stage .trial.idol .trial-target.next-die span{font-size:13px;gap:4px}
+}
+@media(max-height:500px),(max-width:780px){
+ .trial-target .odds-bar{height:5px}
+ .odds-bar::before{height:10px;width:2px}
+}
 #stage .dock.risk .tray{cursor:default}
 @media(max-aspect-ratio:1/1),(max-width:639px) and (min-height:510px){
  #stage.situ:is([data-view="risk"],[data-view="throw"]){--sheet:min(60dvh,520px)}

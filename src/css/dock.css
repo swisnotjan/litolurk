@@ -37,7 +37,7 @@
 .map-strip{position:absolute;inset:var(--gap) calc(var(--dock) + var(--gap)*2) auto var(--gap);display:flex;align-items:center;gap:9px;min-width:0;z-index:2;pointer-events:none}
 .folded .map-strip{right:var(--gap)}
 .map-strip button,.map-strip .hud-plate,.restore-dock{pointer-events:auto}
-.map-counts,.map-counts button,.dock-ap,.dock-xp,.dock-stock>span,.dock-cam{display:flex;align-items:center;gap:8px;justify-content:center}
+.map-counts,.map-counts button,.dock-ap,.dock-xp,.dock-stock>span{display:flex;align-items:center;gap:8px;justify-content:center}
 .map-strip .hud-plate{border-radius:18px;gap:6px;min-width:0;padding:4px 7px;background:#0a2a3ce8;backdrop-filter:blur(7px)}
 .map-counts{flex:none}
 .map-strip .dock-stock>span,.map-strip .dock-xp{gap:3px;font-size:20px;line-height:1;padding:2px 4px;border-radius:12px;border:1px solid transparent}
@@ -50,9 +50,6 @@
 .map-strip .dock-goal{border-radius:0 10px 10px 0;border-left:1px solid #97c5bd54}
 .map-strip .dock-ap small{color:var(--pale)}
 .map-strip .map-pause{width:44px;min-height:44px;border-radius:50%;margin-left:auto}
-#stage.situ .map-strip .dock-cam{padding:3px;gap:2px}
-#stage.situ .dock-cam .ib{min-height:38px;width:38px;height:38px;border-radius:13px}
-#stage.situ .dock-cam .ib:hover{color:var(--gold);background:#3764759e}
 #stage .restore-dock{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;max-width:90vw;min-height:45px;padding:10px 20px;font-size:18px;z-index:2}
 .restore-dock span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .map-strip .dock-stock>span.preview-drop{color:#ffb390;border-color:#ffc5ac55;background:#8c442b5e}
@@ -81,7 +78,6 @@
  .map-strip{gap:5px}
  .map-strip .dock-ap small{display:none}
  .map-strip small{font-size:13px}
- #stage.situ .map-strip .dock-cam .ib{min-height:34px;width:34px;height:34px}
 }
 @media(max-aspect-ratio:1/1){
  #stage.situ #modal>.veil.dock{inset:auto 0 0;width:100%;max-height:var(--sheet);height:auto}
@@ -95,8 +91,6 @@
  .dock-bar small{font-size:14px}
  .map-strip{inset:7px 8px auto}
  .map-strip .hud-plate{padding-inline:4px;gap:2px}
- #stage.situ .map-strip .dock-cam{display:flex;gap:0}
- #stage.situ .map-strip .dock-cam .ib{width:32px}
  .map-strip .map-pause{width:40px;height:40px;min-height:40px}
 }
 @keyframes reveal-sheet{from{opacity:0;transform:translateY(25px)}to{opacity:1;transform:none}}
@@ -109,8 +103,6 @@
  .map-strip .map-pause{width:37px;min-height:37px}
 }
 @media(max-width:709px) and (min-aspect-ratio:1/1),(max-width:354px){
- #stage.situ .map-strip .dock-cam{display:none}
- #stage.situ.folded .map-strip .dock-cam{display:flex}
 }
 @media(max-height:670px),(max-width:580px){
  #stage .dock .shore{padding:12px 15px 16px;gap:10px}
@@ -133,6 +125,5 @@
  .map-strip .map-counts button{min-height:31px}
  .map-strip .map-pause{min-height:36px;width:36px;height:36px}
  #stage .map-strip .dock-goal{display:none}
- #stage.situ .map-strip .dock-cam{padding:2px;gap:0}
 }
 

@@ -54,10 +54,10 @@ const tiles: Record<TileKind|'unknown'|'camp',Pair>={
 }
 export const tileRule=(id:TileKind|'camp'|null)=>tr(...tiles[id||'unknown'])
 const abilities: Record<Faction,[Pair,Pair]>={
-  explorers:[['Ваши исследователи проходят через препятствия.','Your explorers can walk across boulders.'],['Сразу получите награду на одной клетке с ожиданием, без броска.','Claim the reward at one occupied waiting site without rolling.']],
-  merchants:[['В начале партии у вас по 4 каждого ресурса.','Start with 4 of each resource.'],['Обменяйте до 5 единиц одного ресурса на другой один к одному.','Exchange up to 5 of one resource for another, one for one.']],
+  explorers:[['Отряд проходит сквозь препятствия.','Your explorers can walk across boulders.'],['Заберите награду на клетке ожидания без броска.','Claim the reward at one occupied waiting site without rolling.']],
+  merchants:[['Начните с 4 единиц каждого ресурса.','Start with 4 of each resource.'],['Обменяйте до 5 единиц одного ресурса на другой, 1 к 1.','Exchange up to 5 of one resource for another, one for one.']],
   warriors:[['Бой с идолом стоит по 4 каждого ресурса.','Pay only 4 of each resource to challenge an idol.'],['Получите благоденствие кайрита.','Draw a kairite blessing.']],
-  builders:[['Со второго уровня лагеря стройка стоит 2 действия.','From camp level 2, building costs just 2 actions.'],['Бесплатно замените своё здание другим, допустимым на этой клетке.','Replace one of your buildings with another allowed on its tile, for free.']]
+  builders:[['Со второго уровня лагеря стройка стоит 2 действия.','From camp level 2, building costs just 2 actions.'],['Бесплатно замените своё здание на подходящее для этой клетки.','Replace one of your buildings with another allowed on its tile, for free.']]
 }
 export const passive=(f:Faction)=>tr(...abilities[f][0])
 export const spell=(f:Faction)=>tr(...abilities[f][1])

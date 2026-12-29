@@ -51,11 +51,18 @@ export function idolCost(p: Player): Resources {
 export function idolBonus(p: Player): number {
   return p.diaries + (p.faction ? p.level : 0)
 }
+export const IDOL_TARGET = 9
+/** Only the face which has already landed can narrow the possible outcomes. */
+export function secondDie(first:number, bonus:number) {
+  const need = IDOL_TARGET - first - bonus
+  const faces = Math.max(0, Math.min(6, 7 - need))
+  return {need, faces, maximum: first + bonus + 6}
+}
 /** Exact success probability after paying. 2d6 + bonus must exceed eight. */
 export function idolChance(p: Player): number {
-  const target = 9 - idolBonus(p)
+  const bonus = idolBonus(p)
   let outcomes = 0
-  for (let a = 1; a <= 6; ++a) outcomes += Math.min(6, Math.max(0, 7 + a - target))
+  for (let a = 1; a <= 6; ++a) outcomes += secondDie(a, bonus).faces
   return outcomes / 36
 }
 export function total(r: Resources): number {

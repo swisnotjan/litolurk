@@ -18,28 +18,24 @@ export class Island {
     const tide=this.waves=lib.maps.get('sea')!
     tide.repeat.set(.94,.94);tide.offset.set(.03,.03)
     const waterGeo=new T.PlaneGeometry(46,38)
-    const blue=new T.MeshBasicMaterial({map:tide,color:'#b6edef'})
-    const shade=new T.ShadowMaterial({opacity:.34,color:'#081639',depthWrite:false})
-    this.planes.push(waterGeo);this.materials.push(blue,shade)
-    for(const [m,y] of [[blue,waterY],[shade,waterY+.002]] as const){
-      const o=new T.Mesh(waterGeo,m)
-      o.rotation.x=-Math.PI*.5;o.position.y=y;o.receiveShadow=true;g.add(o)
-    }
+    const blue=new T.MeshPhysicalMaterial({map:tide,color:'#86cbf1',roughness:.24,
+      specularIntensity:.32,specularColor:'#ffcf8c',bumpMap:tide,bumpScale:.78,emissive:'#126b67',emissiveMap:tide})
+    this.planes.push(waterGeo);this.materials.push(blue)
+    const sea=new T.Mesh(waterGeo,blue)
+    sea.rotation.x=-Math.PI*.5;sea.position.y=waterY;sea.receiveShadow=true;g.add(sea)
+    this.sunset()
     const rippleGeo=new T.PlaneGeometry()
     rippleGeo.rotateX(-Math.PI*.5)
     this.planes.push(rippleGeo)
     const sparkle=this.ripple=new T.MeshBasicMaterial({map:lib.maps.get('circle'),color:'#79ffff',transparent:true,opacity:.27,blending:T.AdditiveBlending,depthWrite:false})
     this.materials.push(sparkle)
-    const ring=(x:number,z:number,r:number,k=1)=>{
-      const o=new T.Mesh(rippleGeo,sparkle)
-      o.position.set(x,waterY+lo,z);o.scale.set(r,1,k*r);g.add(o)
-      this.animated.push(time=>{const sz=r*(1+Math.sin(time*1.52+x+z)*.055);o.scale.set(sz,1,sz*k)})
-    }
+    const rings:{x:number,z:number,r:number,k:number}[]=[]
+    const ring=(x:number,z:number,r:number,k=1)=>rings.push({x,z,r,k})
     const put=(n:string,x:number,z:number,r:number,y=0,a=0)=>lib.place(g,n,x,waterY+y,z,r,a)
     // The foundation sits above the waterline. Each play tile is a separate beveled slab.
     const layers:[number,number,number,string,number][]=[
-      [10.33,.25,-.44,'#1b4754',.16],[10.27,.14,-.329,'#a67b52',.06],
-      [10.22,.135,-.272,'#e6bb76',.065],[10.15,.095,-.215,'#263450',.047],
+      [10.39,.25,-.44,'#153952',.115],[10.3,.14,-.329,'#ab6544',.06],
+      [10.31,.135,-.272,'#efba73',.046],[10.17,.095,-.215,'#13253d',.045],
     ]
     for(const [w,h,y,color,r] of layers){
       const geo=slab(w,h,w,r)
@@ -54,7 +50,7 @@ export class Island {
       const shore=lib.model(name)
       const shift=clear(x*.73,z,1.56)?0:Math.sign(x)*.52
       shore.position.set(x+shift,waterY,z);g.add(shore)
-      ring(x,z,5.04,.87)
+      ring(x+shift,z,5.04,.87)
       const falls=shore.getObjectByName('Falls')
       const foam=shore.getObjectByName('Foam')
       if(foam){
@@ -67,6 +63,7 @@ export class Island {
       if(falls){
         const y=falls.position.y
         this.animated.push(t=>{falls.position.y=y+.022*Math.sin(t*5.7)})
+        lib.sprite(g,'soft','#64fffb',2.53,x+shift+.37,waterY+.26,z+1.07,.37)
         for(let i=0;i<6;i++){
           const mist=lib.sprite(g,'smoke','#a3ffff',.74,x+.07+i*.17,waterY+.28,z+1.3,.28)
           this.animated.push(t=>{
@@ -77,6 +74,13 @@ export class Island {
             mist.scale.setScalar(.52+f*.77)
           })
         }
+      }else{
+        const ember=lib.sprite(g,'light','#ffae3c',1.79,x+shift+.18,waterY+1.24,z-.19,.52)
+        const shine=lib.sprite(g,'flare','#ffef96',1.65,x+shift+.18,waterY+1.22,z-.19,.9)
+        this.animated.push(t=>{
+          ember.material.opacity=.52+.074*Math.sin(t*1.6)
+          shine.material.opacity=.51+.39*Math.max(0,Math.sin(t*1.6))**5
+        })
       }
     }
     // Smaller foreground shores frame the playable board but never cover an entrance.
@@ -94,19 +98,16 @@ export class Island {
         put(['bush','bush-round','grass','fern','flowers'][j%5],x+r*(.26*Math.sin(a2)+.04),z+r*.23*Math.cos(a2),r*(.09+.13*unit(j+x)),y+unit(j+z)*.1,a2)
       }
     }
-    islet(-7.65,4.52,3.98,1.11)
-    islet(7.84,4.37,4.35,-.3)
-    islet(-3.85,-7.43,3.12,.8)
-    islet(5.83,-7.89,3.95,.36)
-    islet(-11.39,.36,4.47,-1.7)
-    islet(11.45,-.22,4.39,.7)
-    for(let i=0;i<22;i++){
-      const side=i%2===0?1:-1
-      const x=side*(5.5+unit(270+i)*4.5),z=unit(i+105)*11.8-5.8
-      if(!clear(x,z,1.24))continue
-      const r=.18+unit(90+i)*.76
-      put(i%3===0?'boulders':'rock',x,z,r,-r*.15+.028,unit(i)*6)
-      ring(x,z,r*1.7,.84)
+    islet(-7.82,5.09,4.44,1.11)
+    islet(7.83,5.34,3.8,-.3)
+    islet(-4.38,-8.19,3.64,.8)
+    islet(5.74,-8.55,2.77,.36)
+    islet(-12.15,-.88,3.71,-1.7)
+    islet(12.81,-.22,4.08,.7)
+    for(const [x,z,r] of [[-7.18,-.34,.83],[-7.63,-.18,.43],[-8.26,1.47,.38],[-9.14,-1.23,.56],
+      [8.44,.27,.68],[8.95,.11,.39],[6.36,2.18,.35],[6.65,2.43,.56],[9.93,-1.23,.79]]){
+      put(r>.6?'boulders':'rock',x,z,r,-r*.15+.028,unit(z)*6)
+      ring(x,z,r*1.96,.84)
     }
     for(let j=0;j<4;j++){
       const side=j<2?-1:1,front=j%2===0?-1:1
@@ -117,13 +118,13 @@ export class Island {
         if(i%2===0)put('bush',x,z,.37+.42*unit(i*3+j),.125,i)
       }
     }
-    for(let j=0;j<3;j++){
-      const sign=j===1?1:-1, base=j===2?3.2:-.38+j*.91
-      for(let i=0;i<8;i++){
-        const x=sign*(6.08+unit(i*13+j)*1.5),z=base+unit(i*7+6)*1.4
+    for(const [baseX,baseZ] of [[-6.64,.29],[6.44,.25],[-7.16,3.55]]){
+      for(let i=0;i<5;i++){
+        const a=i*2.39
+        const x=baseX+.235*Math.sqrt(i)*Math.sin(a),z=baseZ+.21*Math.sqrt(i)*Math.cos(a)
         if(!clear(x,z,1.04))continue
-        const l=put('lily',x,z,.2+unit(i*63)*.24,.021,unit(i*12)*6)
-        this.animated.push(t=>{l.rotation.y=i*13+Math.sin(t*.33+i)*.13;l.position.y=waterY+.02+.01*Math.sin(t+i)})
+        const l=put('lily',x,z,.18+unit(i*63)*.18,.021,a)
+        this.animated.push(t=>{l.rotation.y=a+Math.sin(t*.33+i)*.13;l.position.y=waterY+.02+.01*Math.sin(t+i)})
       }
     }
     const vessel=(name:string,x:number,z:number,size:number,a:number)=>{
@@ -135,18 +136,58 @@ export class Island {
         o.position.x=x+.053*Math.sin(t*.37+x)
       })
     }
-    vessel('sailboat',7.05,1.78,1.72,-.78)
-    vessel('boat',-7.12,1.65,1.15,2)
+    vessel('sailboat',7.5,1.92,1.78,-.78)
+    vessel('boat',-7.21,1.83,1.21,2)
     vessel('canoe',3.3,6.58,1.2,-1)
+    const surf=new T.InstancedMesh(rippleGeo,sparkle,rings.length),pose=new T.Matrix4()
+    surf.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    surf.frustumCulled=false
+    g.add(surf)
+    this.animated.push(time=>{
+      for(let i=0;i<rings.length;i++){
+        const {x,z,r,k}=rings[i],size=r*(1+Math.sin(time*1.52+x+z)*.055)
+        surf.setMatrixAt(i,pose.makeScale(size,1,size*k).setPosition(x,waterY+lo,z))
+      }
+      surf.instanceMatrix.needsUpdate=true
+    })
     // Broad, softly lit surf glints use Kenney's supplied transparent sprites.
-    for(let i=0;i<39;i++){
+    for(let i=0;i<32;i++){
       const side=i%2?1:-1
       const x=side*(5.32+unit(132+i)*5.22),z=unit(i*24+5)*13-6.5
-      const size=.14+unit(i*38)*.43
-      const spot=lib.sprite(g,i%4?'flare':'star','#cbfff5',size,x,waterY+.021,z,.72)
-      this.animated.push(t=>{spot.material.opacity=.06+Math.pow(Math.max(Math.sin(i*4.12+t*(.96+unit(i))),0),6)*.8;spot.position.x=x+Math.sin(t*.42+i)*.18})
+      const size=.22+unit(i*38)*.58
+      const spot=lib.sprite(g,i%4?'flare':'star',side<0?'#99fffa':'#ffce87',size,x,waterY+.047,z,.72)
+      this.animated.push(t=>{spot.material.opacity=.08+Math.pow(Math.max(Math.sin(i*4.12+t*(.96+unit(i))),0),6)*.9;spot.position.x=x+Math.sin(t*.42+i)*.18})
     }
     this.batch()
+  }
+  private sunset(){
+    // UVs follow the sunlit water between the two rocks on the cover.
+    // Fade back into the lagoon at the outer edges of the reflection.
+    const strip=new T.PlaneGeometry(8.35,7.36,6,6)
+    const uv=strip.getAttribute('uv'),tint=[]
+    for(let i=0;i<uv.count;i++){
+      const u=uv.getX(i),v=uv.getY(i)
+      const left=895+126*v,right=1091+85*Math.min(1,3.4*v)
+      uv.setXY(i,(left+u*(right-left))/1672,1-(854-v*93)/940)
+      tint.push(1,1,1,Math.sin(u*Math.PI)**1.37*Math.sin(v*Math.PI))
+    }
+    strip.setAttribute('color',new T.Float32BufferAttribute(tint,4))
+    const mat=new T.MeshBasicMaterial({map:this.lib.maps.get('cover'),vertexColors:true,transparent:true,depthWrite:false})
+    const trail=new T.Mesh(strip,mat)
+    trail.rotation.x=-Math.PI/2;trail.position.set(2.5,waterY+.006,-8.21)
+    trail.renderOrder=-2
+    this.group.add(trail)
+    this.planes.push(strip);this.materials.push(mat)
+    this.animated.push(t=>{trail.position.x=2.5+Math.sin(.36*t)*.083;mat.opacity=.88+.05*Math.cos(.89*t)})
+    for(let i=0;i<11;i++){
+      const x=2.5+(unit(i+50)-.5)*2.65
+      const sun=this.lib.sprite(this.group,'flare','#ffde8a',1,x,waterY+.041,-6.14-unit(i+7)*4.3,.7)
+      sun.scale.set(.73+unit(i+3)*1.6,.24,1)
+      this.animated.push(t=>{
+        sun.position.x=x+.14*Math.sin(.82*t+i)
+        sun.material.opacity=.16+.72*Math.max(0,Math.sin(t*1.05+i*3.48))**3
+      })
+    }
   }
   private batch(){
     // Only immobile instances are folded together. Moving objects keep their own transforms.

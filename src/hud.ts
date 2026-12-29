@@ -1,18 +1,17 @@
-import {art,palette,tilePic} from './assets'
-import {BUILDINGS, OUTPUT,RESOURCES, XP_GOAL, RESEARCH_COST, RECRUIT_COST,buildAP,buildCost,buildingCount,canBuildAt,cap,covers,idolBonus,idolChance,idolCost,income,isResource,legalActions,total,upgradeCost,visibleKind,type Game,type Player,type GameEvent,type Resources,type Resource,type Action,type Building} from './sim'
+import {palette,tilePic} from './assets'
+import {RESOURCES,XP_GOAL,IDOL_GOAL,buildingCount,cap,covers,idolChance,idolCost,income,isResource,legalActions,total,visibleKind,type Game,type Player,type GameEvent,type Action} from './sim'
 import {coord,escape,example,names,prefs,signed,tr} from './state'
-import {apLabel, buildingRule,eventText,idolName,label,levelLabel,passive,spell,stash,tileName,tileRule,victory,xpLabel} from './text'
-import {avatar,btn,choice,dialog,heading,ib,icon,orn,picture,printCost,res,title,die,type Glyph} from './ui'
+import {buildingRule,eventText,label,levelLabel,spell,tileName,tileRule,victory,xpLabel} from './text'
+import {avatar,btn,dialog,heading,ib,icon,picture,printCost,res,title,type Glyph} from './ui'
 import {mainTools,goals} from './menus'
 import {forecast,possibleRifts,supplies} from './forecast'
 import {turns,summarize} from './activity'
 import {countdown} from './trials'
-import {dock,stepTip,incomeChange,atTile} from './dock'
+import {dock,incomeChange,atTile} from './dock'
 export interface HudState {
   game:Game
   selected:number
   busy:boolean
-  table:boolean
   peeking:boolean
   banner?:string
   tip?:string
@@ -26,7 +25,8 @@ function score(p:Player,full=false){
 export function stores(g:Game,id=0,button=false){
   const p=g.players[id],gross=income(g,id),limit=cap(p)
   const tag=button?'button':'div'
-  return `<${tag} class="stores" ${button?`data-act="supply" aria-label="${tr('Запасы и добыча','Stores and production')}"`:''}>${RESOURCES.map(k=>{
+  const contents=RESOURCES.map(k=>label(k)+' '+p.resources[k]+'/'+limit).join(', ')
+  return `<${tag} class="stores" ${button?`data-act="supply" aria-keyshortcuts="I"${title(tr('Запасы и добыча','Stores and production')+' · '+contents)}`:''}>${RESOURCES.map(k=>{
     const gain=Math.min(gross[k],limit-p.resources[k])
     const tip=`${label(k)} · ${p.resources[k]}/${limit}. ${tr('Добыча','Production')} +${gross[k]}. ${tr('На склад','Collected')} +${gain}`
     return `<span class="stock ${k}" data-stock="${k}"${title(tip)}>
@@ -48,23 +48,30 @@ export function supplyPanel(g:Game){
     <small>${foot&&p.level<3?tr('Улучшите лагерь, чтобы хранить больше.','Upgrade camp to store more.'):tr('На месторождении достаточно одного исследователя. Здание работает само.','One explorer per resource tile is enough. Buildings work on their own.')}</small></div>`,t,'supply')
 }
 function progress(p:Player){
-  return `<div class="goal-progress" aria-hidden="true"><div><i style="width:${p.xp*5}%"></i></div><div>${[1,2,3].map(n=>`<i class="${p.idols>=n?'got':''}"></i>`).join('')}</div></div>`
+  return `<span class="goal-progress" aria-hidden="true"><span><i style="width:${100*p.xp/XP_GOAL}%"></i></span><span>${Array.from({length:IDOL_GOAL},(_,i)=>`<i class="${p.idols>i?'got':''}"></i>`).join('')}</span></span>`
 }
 function people(p:Player){
   return `<span class="units-count">${icon('units',16)} ${p.units.length}</span>`
 }
 export function sideBar(g:Game){
-  return `<div class="identity hud-plate">
-   <button class="player-name" data-act="scoreboard" aria-label="${tr('Состояние экспедиций','Expeditions')}">
-    ${avatar(0)}<span class="p-info"><strong>${names(0)} <small>${levelLabel(g.players[0].level)}</small></strong>${score(g.players[0],true)}${progress(g.players[0])}</span>${icon('next',16,'muted')}</button>
+  const player=g.players[0]
+  const status=(p:Player)=>[
+    names(p.id),levelLabel(p.level),`${xpLabel()} ${p.xp}/${XP_GOAL}`,
+    tr('Идолы','Idols')+' '+p.idols+'/'+IDOL_GOAL,
+    p.units.length?tr('Отряд','Team')+' '+p.units.length:tr('Выбыл','Eliminated')
+  ].join(' · ')
+  return `<div class="identity">
+   <button class="player-name" data-act="scoreboard"${title(tr('Экспедиции','Expeditions')+' · '+status(player))}>
+    <span class="portrait">${avatar(0)}<small>${levelLabel(player.level)}</small></span>
+    <span class="p-info">${score(player,true)}${progress(player)}</span></button>
     ${stores(g,0,true)}</div>
-  <div class="rivals">${g.players.slice(1).map(p=>`<button data-act="scoreboard" class="opp hud-plate ${p.xp>=18||p.idols>=2?'threat':''} ${g.active===p.id?'acting':''} ${p.units.length?'':'eliminated'}" style="--team:${palette[p.id]}" aria-label="${names(p.id)} · ${tr('Счёт','Score')}">
+  <div class="rivals">${g.players.slice(1).map(p=>`<button data-act="scoreboard" class="opp ${p.xp>=XP_GOAL-2||p.idols>=IDOL_GOAL-1?'threat':''} ${g.active===p.id?'acting':''} ${p.units.length?'':'eliminated'}" style="--team:${palette[p.id]}"${title(status(p))}>
     <span class="opp-data"><b>${names(p.id)} ${p.units.length?people(p):icon('skull',16)}</b>${score(p)}</span>${avatar(p.id)}</button>`).join('')}</div>`
 }
 function iconsFor(u:Player['units'][number],g:Game) {
   const pos=u.pos,kind=visibleKind(g,pos)
   if(pos>=100)return icon('tent',19)
-  if(u.wait)return `${icon('wait',16)}<em>${u.wait}</em>`
+  if(u.wait)return `<span class="wait-count">${icon('wait',16)}<em>${u.wait}</em></span>`
   if(isResource(kind)&&!g.tiles[pos].building)return picture(kind,'mini-res')
   if(g.tiles[pos]?.building)return icon(g.tiles[pos].building!.kind,17)
   return icon('step',17)
@@ -76,36 +83,35 @@ export function hud(v:HudState){
   const canAct=active&&!g.pending&&!v.busy&&g.winner===null
   const explored=active&&p.units.length>0&&g.actions===0
   const done=g.winner!==null
-  const turnText=v.starting?tr('Высадка','Landing'):done?tr('Итоги','Results'):active?tr('Ваш ход','Your turn'):tr('Ходит ','Playing · ')+names(g.active)
+  const turnText=v.starting?tr('Высадка','Landing'):done?tr('Итоги','Results'):active?tr('Ваш ход','Your turn'):tr('Ходит '+names(g.active),names(g.active)+'’s turn')
+  const round=tr('Раунд','Round')+' '+g.round
   const spellOk=actions.some(a=>a.type==='spell')
   const build=actions.some(a=>a.type==='build')
   const camp=actions.some(a=>['recruit','upgrade','research'].includes(a.type))
   const lock=canAct?'':'disabled'
   const selected=p.units.find(u=>u.id===v.selected)
-  const slots=p.units.map((u,i)=>`<button class="unit ${u.id===v.selected?'chosen':''}" aria-pressed="${u.id===v.selected}" data-act="unit-${u.id}"${title(unitTip(i,u,g))}><b>${i+1}</b>${iconsFor(u,g)}</button>`).join('')
+  const slots=p.units.map((u,i)=>`<button class="unit ${u.id===v.selected?'chosen':''}" aria-pressed="${u.id===v.selected}" aria-keyshortcuts="${i+1}" data-act="unit-${u.id}"${title(unitTip(i,u,g))}><b>${i+1}</b>${iconsFor(u,g)}</button>`).join('')
   const track=active?g.actions:0
   const bar=Array.from({length:Math.max(3,Math.min(track,6))},(_,i)=>`<i class="${i<track?'on':''}"></i>`).join('')
-  const notes=p.diaries?`<button class="buff" data-act="scoreboard"${title(tr('Дневник. Бонус к следующему бою','Journal. Bonus for your next battle'))}>${icon('diary',16)}+${p.diaries}</button>`:''
-  const ap=active?`<div class="ap-bar"${title(tr('Общие действия. Шаг стоит одно действие.','Shared by the team. One action per step.'))}>
-     ${icon('bolt',16)}<strong>${track}</strong><span>${tr('на отряд','shared')}</span><div class="crystals">${bar}</div></div>`:''
-  const timeButtons=v.table?'':`<div class="camera-tools hud-plate">${ib('in',tr('Приблизить','Zoom in'),'plus','',18)+ib('out',tr('Отдалить','Zoom out'),'minus','',18)+ib('reset',tr('Общий вид','Reset view'),'reset','',18)}</div>`
-  const spellBtn=p.faction?ib('spell',label(p.faction)+' · '+(p.spellUsed?tr('Использовано','Spent'):spell(p.faction)),'spell','spell-btn '+(spellOk?'ready':p.spellUsed?'used':''),25):''
+  const notes=p.diaries?`<button class="buff" data-act="scoreboard"${title(tr('Дневник. Бонус к следующему бою','Journal. Bonus for your next battle')+' +'+p.diaries)}>${icon('diary',16)}+${p.diaries}</button>`:''
+  const ap=active?`<div class="ap-bar"${title(tr('Действия отряда','Shared actions')+' · '+track+'. '+tr('Один шаг стоит одно действие.','One action per step.'))}>
+     ${icon('bolt',17)}<strong>${track}</strong><div class="crystals" aria-hidden="true">${bar}</div></div>`:''
+  const spellBtn=p.faction?ib('spell',label(p.faction)+' · '+(p.spellUsed?tr('Использовано','Spent'):spell(p.faction)),'spell','spell-btn '+(spellOk?'ready':p.spellUsed?'used':''),25,'aria-keyshortcuts="F"'):''
+  const buildText=tr('Строить','Build'),campText=label('camp')
   return `<div class="hud ${v.starting?'before-first':''} ${active?'is-active':'is-bot'} ${v.peeking?'is-peeking':''} ${done?'reviewing':''}">
   ${sideBar(g)}${mainTools(v.changes)}
-  <button class="turn-badge" data-act="journal"><span>${tr('Раунд','Round')} ${g.round}</span><b>${turnText}</b></button>
-  ${timeButtons}
+  <button class="turn-badge" data-act="journal" aria-keyshortcuts="J" aria-label="${round} · ${turnText} · ${tr('Журнал партии','Game log')}"><span>${round}</span><i aria-hidden="true"></i><b>${turnText}</b></button>
   <div class="field-status">${v.banner?`<div class="turn-notice">${v.banner}</div>`:''}</div>
   ${v.tip?`<div class="field-help">${v.tip}</div>`:''}
   <div class="crew">
-    <div class="team hud-plate"><div class="action-line">${ap}${notes}</div><div class="roster">${slots||icon('skull')}</div></div>
-    <div class="verbs">${btn('build',tr('Строить','Build'),'build','nav-game '+(build?'ready':''))}
-    ${btn('camp',label('camp'),'tent','nav-game '+(camp?'ready':''))}${spellBtn}</div>
+    <div class="team"><div class="action-line">${ap}${notes}</div><div class="roster">${slots||icon('skull')}</div></div>
+    <div class="verbs">${btn('build',buildText,'build','nav-game '+(build?'ready':''),title(buildText)+' aria-keyshortcuts="B"')}
+    ${btn('camp',campText,'tent','nav-game '+(camp?'ready':''),title(campText)+' aria-keyshortcuts="C"')}${spellBtn}</div>
   </div>
   <div class="end-cluster">
     ${done?btn('results',tr('Итоги','Results'),'trophy','gold end'):active?
-      btn('end',tr('Конец хода','End turn'),'right',explored?'gold end beacon':'end soft early',lock):
-      `<div class="bot-speed hud-plate">${icon('clock',18)}<span>${tr('Ход бота','Bot turn')}</span>
-       <button data-act="cycleSpeed"${title(tr('Ускорить ход','Change bot speed'))}>${icon('fast',18)} ×${prefs.speed}</button></div>`}
+      btn('end',tr('Конец хода','End turn'),'right',explored?'gold end beacon':'end soft early',lock+' aria-keyshortcuts="Space"'):
+      `<div class="bot-speed"><button data-act="cycleSpeed"${title(tr('Скорость хода','Bot turn speed')+' ×'+prefs.speed)}>${icon('fast',19)} ×${prefs.speed}</button></div>`}
   </div>
   ${active&&selected&&v.peeking?`<div class="peek-ribbon">${icon('eye')}<span>${tr('Выберите закрытую клетку','Choose a hidden tile')}</span>${ib('backPeek',tr('Назад к карте','Back to card'),'back','',18)}</div>`:''}
   </div>`
@@ -119,13 +125,13 @@ export function tip(g:Game,selected:number,legal:Action[]){
   const box=(glyph:Glyph,msg:string)=>`<aside class="tip-card">${icon(glyph,20)}<span>${msg}</span></aside>`
   if(p.skip)return box('wait',tr('Пропуски хода','Turns to skip')+' · '+p.skip)
   if(!g.actions)return ''
-  if(p.units.length===1&&legal.some(a=>a.type==='move'&&possibleRifts(g,a.to)))return box('skull',tr('Последний в отряде. Берегитесь разломов.','Last explorer. Watch for rifts.'))
+  if(p.units.length===1&&legal.some(a=>a.type==='move'&&possibleRifts(g,a.to)))return box('skull',tr('Остался один. Берегитесь разломов!','Last explorer. Watch for rifts!'))
   if(legal.some(a=>a.type==='upgrade'))return box('upgrade',tr('Улучшение лагеря','Camp upgrade')+' · +'+Math.min(6,20-p.xp)+' '+xpLabel())
   if(legal.some(a=>a.type==='research')&&p.xp>=18)return box('trophy',tr('Исследование принесёт победу','Research to win'))
   if(u.wait)return box('wait',tr('Ходов до броска','Turns until roll')+' · '+u.wait)
   if(g.round<=3&&legal.some(a=>a.type==='build'&&a.tile===u.pos))return box('build',tr('Здесь можно строить','Build on this tile'))
   if(g.round<=3&&isResource(visibleKind(g,u.pos))&&!g.tiles[u.pos].building)return box('bag',tr('Останьтесь для добычи','Stay to gather'))
-  if(g.round===1&&p.units.every(x=>x.pos===100)&&g.actions===3)return box('step',tr('Шаг на светящуюся клетку','Step onto the glowing tile'))
+  if(g.round===1&&p.units.every(x=>x.pos===100)&&g.actions===3)return box('step',tr('Шагните на светящуюся клетку','Step onto the glowing tile'))
   if(g.round===2&&!total(income(g,0)))return box('trees',tr('Ищите еду, дерево и ископаемые','Find food, wood and ore'))
   return ''
 }
@@ -232,19 +238,28 @@ export function pausePanel(g:Game,table:boolean,training=false,volatile=false){
 export function endPanel(g:Game,eliminated=false){
   const win=g.winner===0
   const winner=g.winner??0
-  const title=eliminated?tr('Экспедиция выбыла','Expedition lost'):win?tr('Победа','Victory'):tr('Поражение','Defeat')
-  // A winning idol ends play before the ordinary encounter dialog can appear.
+  const title=eliminated?tr('Отряд выбыл','Eliminated'):win?tr('Победа','Victory'):tr('Поражение','Defeat')
+  const reason=eliminated?tr('Не осталось исследователей.','No explorers remain on your team.'):
+    (win?'':names(winner)+' · ')+(g.reason==='survival'?tr('Последний отряд на острове','Last team standing'):victory(g.reason))
+  // The final roll is a record of the encounter, so show the settled faces.
   const clash=g.log.at(-3),xp=g.log.at(-2)
   const decisive=clash?.type==='idol'&&clash.player===g.winner&&clash.success&&xp?.type==='xp'
-  const finalDice=decisive?`<div class="final-roll">
-    <span>${coord(clash.tile!)}</span><div class="dice">${clash.dice!.map((n,i)=>die(n,245+i*80)).join('')}</div>
-    ${clash.bonus?`<span>+${clash.bonus}</span>`:''}${icon('right',17)}${die(clash.amount!,480)}<span>+${xp.amount} ${xpLabel()}</span></div>`:''
-  return dialog(`<div class="end-cap"><span>${icon(win?'trophy':eliminated?'skull':'flag',40)}</span></div><h2>${title}</h2><p class="end-reason">${eliminated?tr('На острове больше нет ваших исследователей.','None of your explorers remain on the island.'):(win?'':names(winner)+' · ')+victory(g.reason)}</p>
-    ${finalDice}
-    <div class="results-list">${[...g.players].sort((a,b)=>a.id===winner?-1:b.id===winner?1:b.xp-a.xp).map(p=>`<div>${avatar(p.id)}<b>${names(p.id)}</b>${p.id===g.winner?icon('crown',19):''}${score(p,true)}${people(p)}</div>`).join('')}</div>
+  const face=(n:number)=>`<span class="die" role="img" aria-label="${n}">${picture('die-'+n,'final-face')}</span>`
+  const finalDice=decisive?`<div class="final-roll" role="group" aria-label="${tr('Решающий бросок','Decisive roll')}">
+    <span>${coord(clash.tile!)}</span><div class="dice">${clash.dice!.map(face).join('')}</div>
+    ${clash.bonus?`<span>+${clash.bonus}</span>`:''}${icon('right',17)}${face(clash.amount!)}<span>+${xp.amount} ${xpLabel()}</span></div>`:''
+  const standings=[...g.players].sort((a,b)=>a.id===winner?-1:b.id===winner?1:b.xp-a.xp)
+  return dialog(`<header class="end-moment">
+    <div class="end-cap" aria-hidden="true">${icon(win?'trophy':eliminated?'skull':'flag',34)}</div>
+    <h2>${title}</h2><p class="end-reason">${reason}</p>${finalDice}
+    </header>
+    <div class="results-list" role="list">${standings.map(p=>`<div role="listitem" class="${p.id===g.winner?'champion':''}">${avatar(p.id)}<b>${names(p.id)}</b>${p.id===g.winner?icon('crown',19):''}${score(p,true)}${people(p)}</div>`).join('')}</div>
     <p class="fine">${tr('Раунд','Round')} ${g.round} · ${tr('Остров','Island')} ${escape(g.seed)}</p>
     <div class="end-controls">${eliminated?btn('spectate',tr('Досмотреть','Spectate'),'eye','gold'):btn('rematch',tr('Реванш','Rematch'),'restart','gold')}
-    ${btn('journal',tr('Журнал','Log'),'scroll','soft')}${btn('quit',tr('В меню','Menu'),'home','soft')}</div>
-    ${eliminated?'':btn('review',tr('Осмотреть поле','View final board'),'eye','low review-board')}`,title,'finish '+(win?'victorious':''),'')
+      ${btn('quit',tr('В меню','Menu'),'home','soft')}</div>
+    <div class="end-links">
+      ${eliminated?'':btn('review',tr('Осмотреть поле','View final board'),'eye','low review-board')}
+      ${btn('journal',tr('Журнал','Log'),'scroll','low')}
+    </div>`,title,'finish '+(win?'victorious':''),'')
 }
 

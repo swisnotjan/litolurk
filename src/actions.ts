@@ -7,6 +7,8 @@ import {avatar,btn,choice,dialog,heading,ib,icon,orn,picture,printCost,res,title
 import {dock,atTile,incomeChange,previewDelta} from './dock'
 import {forecast,queuedBattle} from './forecast'
 import {cardCause} from './activity'
+import {playingCard} from './cards'
+import {tradePicker} from './trade'
 const disabled=(condition:boolean)=>condition?'disabled':''
 const ap=(n:number)=>`<span class="ap-cost">${icon('bolt',15)} ${n} ${apLabel()}</span>`
 const notTurn=()=>tr('Сейчас ход соперника.','It is your rival’s turn.')
@@ -150,29 +152,16 @@ export function endPreview(g:Game){
     ${earning?`<div class="forecast-row">${tr('На склад','To storage')} ${produced}</div>`:''}
     ${waiting.length?`<div class="forecast-row">${icon('dice',18)} ${tr('Проверки','Rolls')} ${waiting.map(u=>coord(u.pos)).join(' · ')}</div>`:''}`,'early-end','close',btn('close',tr('Отмена','Cancel'),undefined,'soft')+btn('endNow',tr('Завершить','End turn'),'right','gold'))
 }
-function compactEffect(e:GameEvent,g:Game){
+function compactEffect(e:GameEvent,g:Game,primary=false){
   if(e.type==='resources'&&e.resources)return RESOURCES.filter(k=>e.resources![k]).map(k=>res(k,signed(e.resources![k]),e.resources![k]<0)).join('')
+  if(primary&&e.type==='diary')return `<span class="prize"><b>${icon('dice',33)} +${e.amount}</b>${tr('в следующем бою с идолом','in the next idol fight')}</span>`
+  if(primary&&e.type==='actions')return `<span class="prize"><b>${icon('bolt',33)} +${e.amount}</b>${tr(e.amount===1?'действие в этот ход':'действия в этот ход',e.amount===1?'action this turn':'actions this turn')}</span>`
   if(e.type==='actions')return icon('bolt',19)+signed(e.amount!)+' '+apLabel()
   if(e.type==='xp')return picture('xp')+signed(e.amount!)+' '+xpLabel()
-  if(e.type==='diary')return icon('diary',21)+tr('Следующий бой с идолом','Next idol battle')+' +'+e.amount
+  if(e.type==='diary')return icon('diary',22)+'+'+e.amount+tr(' в следующем бою с идолом',' in the next idol fight')
   if(e.type==='death')return icon('skull',20)+tr('Исследователь погиб','Explorer lost')
   if(e.type==='return')return icon('tent',20)+coord(e.from!)+' → '+label('camp')
   return eventText(e,g)
-}
-function conversion(g:Game,options:Action[],convertIndex:number){
-  const choices=options.map((a,i)=>({a,i})).filter(obj=>obj.a.type==='convert') as {a:Extract<Action,{type:'convert'}>,i:number}[]
-  if(!choices.length)return ''
-  const pairs=choices.filter(({a})=>a.amount===1)
-  const sel=choices.find(c=>c.i===convertIndex)??choices[0]
-  const current=sel.a
-  const list=choices.filter(({a})=>a.from===current.from&&a.to===current.to)
-  const r=g.players[0].resources
-  const limit=list.length
-  return `<div class="convert-pairs">${pairs.map(({a,i})=>choice(a.from===current.from&&a.to===current.to,'convert-'+i,res(a.from,r[a.from])+icon('right',16)+res(a.to,r[a.to]))).join('')}</div>
-     <div class="convert-amount">${ib('convert-'+(sel.i-1),tr('Меньше','Less'),'minus','',17,disabled(current.amount===1))}
-     ${res(current.from,current.amount)} ${icon('right',16)} ${res(current.to,current.amount)}
-     ${ib('convert-'+(sel.i+1),tr('Больше','More'),'plus','',17,disabled(current.amount===limit))}</div>
-     <div class="projected">${previewDelta(g,current)}</div>${btn('apply-'+sel.i,tr('Обменять','Exchange'),'swap','gold')}`
 }
 export function eventGroup(g:Game,events:GameEvent[],convertIndex:number,candidate:number,upcoming?:Game['queue']){
   const offer=g.pending,source=offer?.source
@@ -186,7 +175,7 @@ export function eventGroup(g:Game,events:GameEvent[],convertIndex:number,candida
   const sourceName=!cause?'':cause.source==='spell'?tr('Заклинание','Spell'):
     (cause.tile!==undefined?coord(cause.tile)+' · ':'')+(cause.source==='leave'?tr('Уход','Departure'):label(cause.source))
   const badge=sourceName?sourceName+' → '+(good?tr('Благоденствие','Blessing'):tr('Распад','Decay')):
-    last?label(good?'blessing':'decay'):tr('Событие на острове','Island event')
+    good?tr('Благоденствие','Blessing'):tr('Распад','Decay')
   const effects=events.filter(e=>['death','xp','resources','recruit','heal','actions','return','destroy','diary','abandon'].includes(e.type))
   const cardAt=events.filter(e=>e.type==='blessing'||e.type==='decay').at(-1)?.id??0
   const affected=effects.some(e=>e.id>cardAt)
@@ -223,7 +212,7 @@ export function eventGroup(g:Game,events:GameEvent[],convertIndex:number,candida
           <span class="after-cost">${previewDelta(g,opt)}</span>${stakes(opt)}`,'res-option payment'))
         continue
       }
-      prompt=n>0?tr('Что взять?','Choose a supply'):tr('Что отдать?','Choose what to give up')
+      prompt=tr('Взять ','Take ')+n
       const missed=n>0&&after-before<n
       menu.push(act(i,`<span class="option-title">${picture(k)}${label(k)}</span>
         <span class="after-cost"><b>${before} ${icon('right',15)} ${after}</b>
@@ -237,9 +226,8 @@ export function eventGroup(g:Game,events:GameEvent[],convertIndex:number,candida
       menu.push(act(i,`<span class="option-title">${atTile(g,where)} ${who.units.indexOf(u)+1} · ${coord(where)}</span>
         <span class="effect-preview">${loss?picture('decay','pic',label('decay')):reward||incomeChange(g,opt)}${u.wait?icon('wait',16)+u.wait:''}</span>`,'who'))
       if(loss&&i===candidate)warning=tr('Уход прервёт ожидание и вызовет новый распад.','Leaving ends the wait and triggers another decay.')
-    }else if(opt.type==='dream')menu.push(act(i,printCost({food:5,ore:5,wood:5})+icon('right',17)+picture('xp')+'+'+Math.min(2,20-who.xp),'wide alternative'))
+    }else if(opt.type==='dream')menu.push(act(i,printCost({food:5,ore:5,wood:5})+icon('right',17)+picture('xp','pic',xpLabel())+'+'+Math.min(2,20-who.xp),'wide alternative'))
     else if(opt.type==='heal')menu.push(act(i,icon('heal',18)+tr('Вернуть исследователя','Revive an explorer'),'wide alternative'))
-    else if(opt.type==='pass')menu.push(act(i,tr('Оставить как есть','Keep supplies'),'wide'))
     else if(opt.type==='destroy'){
       const b=g.tiles[opt.tile].building!
       menu.push(act(i,`<span class="option-title">${icon(b.kind,20)} ${label(b.kind)} · ${coord(opt.tile)}</span><span class="effect-preview">${incomeChange(g,opt)||tr('Без потери добычи','No production lost')}</span>`,'building-choice'))
@@ -251,16 +239,19 @@ export function eventGroup(g:Game,events:GameEvent[],convertIndex:number,candida
   if(offer?.amount&&offer.amount>0&&!options.some(o=>o.type==='resource'))prompt=tr('Склад полон','Storage full')
   if(source==='arrival'&&!options.some(o=>o.type==='heal'))warning=who.units.length>=5?tr('Отряд полон.','The team is full.'):tr('Погибших нет.','No fallen explorers.')
   if(source==='dream'&&!options.some(o=>o.type==='dream'))warning=tr('Для обмена на опыт нужно по 5 каждого ресурса.','Trading for XP requires 5 of each resource.')
-  const convert=conversion(g,options,convertIndex)
+  const convert=tradePicker(g,options,convertIndex)
+  if(convert)fallback=convert.foot
   if(pick){
     const type=options[0].type
     const name=type==='return'?tr('Вернуть','Return'):type==='destroy'?tr('Снести','Demolish'):tr('Получить награду','Collect reward')
     fallback=btn('apply-'+candidate,name+(current&&'tile' in current?' · '+coord(current.tile):''),type==='expedite'?'spell':type==='return'?'tent':'build',type==='expedite'?'gold':'warn',disabled(!current))
   }else if(!menu.length&&!convert){
     const next=source==='patience'?'peek':options[0]?.type==='freeBuild'?'free':'ack'
-    fallback=btn(next,next==='peek'?tr('Выбрать клетку','Choose on map'):next==='free'?tr('К стройке','Choose building'):battle?tr('К идолу','To the idol'):tr('Дальше','Continue'),'right','gold')
+    const follow=next==='peek'?tr('Выбрать клетку','Choose a tile'):next==='free'?tr('К стройке','Build'):
+      last==='duplicity'?tr('Открыть распад','Draw decay'):battle?tr('К идолу','To the idol'):tr('Дальше','Continue')
+    fallback=btn(next,follow,next==='peek'?'eye':next==='free'?'build':'right','gold')
   }
-  const glyph=last?picture(good?'blessing':'decay','gem'):source&&FACTIONS.includes(source as Faction)?source as Glyph:rolled?atTile(g,rolled.tile!):'compass'
+  const glyph=source&&FACTIONS.includes(source as Faction)?source as Glyph:rolled?atTile(g,rolled.tile!):'compass'
   const prior=effects.filter(e=>e.id<cardAt),earned=effects.filter(e=>e.id>cardAt)
   const tally=rolled?.dice?.length?rolled.dice.join(' + ')+(rolled.bonus?' + '+rolled.bonus:'')+
     (rolled.type==='idol'?' = '+rolled.dice.reduce((x,y)=>x+y,rolled.bonus||0):''):tr('Без броска','No roll')
@@ -270,11 +261,11 @@ export function eventGroup(g:Game,events:GameEvent[],convertIndex:number,candida
   const chain=cards.length>1?`<small class="precursor">${cards.map(c=>label(c)).join(' '+icon('right',15)+' ')}</small>`:''
   const returned=!rolled?prior.filter(e=>e.type==='return').map(e=>`<small class="precursor">${compactEffect(e,g)}</small>`).join(''):''
   const precursor=chain+returned
-  const result=earned.length?`<div class="gains">${earned.map(e=>`<span class="${e.type==='death'?'negative':''}">${compactEffect(e,g)}</span>`).join('')}</div>`:''
+  const result=earned.length?`<div class="gains">${earned.map(e=>`<span class="${e.type==='death'?'negative':''}">${compactEffect(e,g,true)}</span>`).join('')}</div>`:''
   let rule=last?cardRule(last):''
   if(last&&affected&&!offer&&['welcome','mischief','devotion','blight','banishment'].includes(last))rule=''
   if(last&&!offer&&!affected){
-    if(last==='composition')rule=tr('Нет подходящей цели. Нужна площадка под исследователем или здание на замену.','No eligible target. Find a site under an explorer or a building you can replace.')
+    if(last==='composition')rule=tr('Нет подходящей клетки или здания для замены.','No eligible site or building to replace.')
     if(last==='patience')rule=tr('Все клетки уже известны.','You know every tile already.')
     if(last==='invention')rule=tr('Для обмена нужны запасы и свободное место на складе.','Trading requires supplies and free storage space.')
     else if(['dream','favor','arrival','welcome'].includes(last))rule=tr('Склад полон.','Storage full.')
@@ -287,15 +278,21 @@ export function eventGroup(g:Game,events:GameEvent[],convertIndex:number,candida
   }
   if(source==='detachment'&&!offer?.amount)rule=''
   if(source==='banishment')rule=''
-  if(offer?.source==='merchants')rule=spell('merchants')
-  if(source==='patience')rule=tr('Загляните под одну закрытую клетку. Её увидите только вы.','Peek at one hidden tile. Only you will see it.')
-  if(last==='diary'&&affected)rule=tr('Бонус сгорит после боя.','The bonus is spent after combat.')
+  if(offer?.source==='merchants')rule=tr('Обмен 1 к 1','Trade 1 for 1')
+  if(source==='patience')rule=tr('Только вы увидите, что под ней.','Only you will see what’s underneath.')
+  if(source==='composition')rule=tr('Постройте или замените здание бесплатно.','Build or replace a building for free.')
+  if(source==='invention')rule=''
+  if(last==='diary'&&affected)rule=''
+  if(source==='favor'||source==='dream'||source==='arrival')rule=''
+  if(options.some(o=>o.type==='dream'||o.type==='heal'))prompt=''
+  if(last==='duplicity')rule=tr('Ложное благоденствие!','A false blessing!')
+  if(last==='gravity')rule=icon('wait',22)+' '+cardRule(last)
   const noFight=battle&&!offer&&!battle.funded
   const ahead=battle?`<div class="queued-fight ${noFight?'lack':''}">${icon(noFight?'skull':'battle',17)} ${noFight?tr('Гибель без броска','Death without a roll'):tr('Затем бой','Then fight')} · ${coord(battle.tile)} ${printCost(battle.price,g.players[0].resources)}</div>`:''
   const body=`${context}${precursor}${rule?`<p class="event-rule">${rule}</p>`:''}${result}${ahead}
     ${prompt?`<h3 class="offer-prompt">${prompt}</h3>`:''}
-    ${convert}${menu.length?`<div class="event-options${battle?' before-battle':''}">${menu.join('')}</div>`:''}
+    ${convert?.body??''}${menu.length?`<div class="event-options${battle?' before-battle':''}">${menu.join('')}</div>`:''}
     ${warning?`<small class="caution">${warning}</small>`:''}`
-  return dock(t,glyph,body,'encounter'+(last?good?' blessed':' faded':''),'',fallback,last?badge:'')
+  return last?playingCard(last,badge,body,fallback):dock(t,glyph,body,'encounter','',fallback)
 }
 

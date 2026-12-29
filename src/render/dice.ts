@@ -19,13 +19,13 @@ type ThrowOptions = {
 }
 
 export {diceSlot} from './die-slot'
-export const castTime=(count:number,quick:boolean,motion:boolean)=>({
+export const castTime=(count:number,quick:boolean,motion:boolean,duel=false)=>({
   duration:motion?(quick?440:count>2?1100:1290):120,
-  stagger:motion?(quick?40:count>2?80:204):0,
+  stagger:motion?(quick?40:duel?875:count>2?80:204):0,
   get total(){return this.duration+this.stagger*(count-1)}
 })
-export function diceStage(root:HTMLElement,points:number[],phase:ThrowOptions['phase'],quick:boolean,motion:boolean,clock?:CastClock){
-  const tempo=castTime(points.length,quick,motion)
+export function diceStage(root:HTMLElement,points:number[],phase:ThrowOptions['phase'],quick:boolean,motion:boolean,clock?:CastClock,duel=false){
+  const tempo=castTime(points.length,quick,motion,duel)
   const dispose=[...root.querySelectorAll<HTMLElement>('.throw-slot')].map((slot,i)=>mountDie(slot,{
     value:phase==='ready'?1:points[i]??1,phase,motion,index:i,delay:tempo.stagger*i,duration:tempo.duration,clock
   }))

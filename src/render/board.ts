@@ -9,10 +9,12 @@ import {Island} from './island'
 import {Pieces} from './pieces'
 import {icon} from '../ui'
 import {frameIsland} from './framing'
+import {finaleTile} from './focus'
 import {anchorCaption} from './anchor'
 const clamp=T.MathUtils.clamp
 const TAU=Math.PI*2
 const pointOnBoard=new T.Plane(new T.Vector3(0,1,0),-.05)
+const screenCenter={shiftX:0,shiftY:0}
 
 type Cursor={x:number,y:number,ox:number,oy:number,drag:boolean}
 export class Board implements Surface{
@@ -20,7 +22,7 @@ export class Board implements Surface{
   private renderer:T.WebGLRenderer
   private view=new T.PerspectiveCamera(26,1,.08,128)
   private world=new T.Scene()
-  private sun=new T.DirectionalLight('#fff0cb',2.24)
+  private sun=new T.DirectionalLight('#ffce86',3.46)
   private pieces:Pieces
   private island:Island
   private markers:{el:HTMLElement,tile:number,unit?:number}[]=[]
@@ -45,7 +47,8 @@ export class Board implements Surface{
   private elevation=.888
   private zoom=1
   private desiredZoom=1
-  private shot?:{tile:number,zoom:number,x:number,z:number}
+  private shot?:{tile:number,zoom:number,x:number,z:number,final?:{start:number,end:number}}
+  private winningTile?:number
   private cancelled=-1
   private tilt=0
   private dx=0
@@ -68,20 +71,23 @@ export class Board implements Surface{
   constructor(readonly node:HTMLElement,readonly library:Library,private game:Game,readonly cb:BoardActions,context:WebGL2RenderingContext){
     this.renderer=new T.WebGLRenderer({canvas:context.canvas as HTMLCanvasElement,context,alpha:false,antialias:true,powerPreference:'high-performance',stencil:false})
     this.renderer.outputColorSpace=T.SRGBColorSpace
-    this.renderer.setClearColor(0x074154)
+    this.renderer.setClearColor(0x092e49)
     const gl=this.renderer.getContext()
     const dbg=navigator.userAgent.includes('Firefox/')?null:gl.getExtension('WEBGL_debug_renderer_info')
     this.memory=String(gl.getParameter(dbg?.UNMASKED_RENDERER_WEBGL??gl.RENDERER))
     this.renderer.shadowMap.type=T.PCFSoftShadowMap
-    this.sun.position.set(-6.3,12.5,4.65)
+    // The low sun behind the sanctuary puts the lit rims on the far side of the
+    // pieces. A cool sky and a soft front light keep the faces readable.
+    this.sun.position.set(6.1,10.75,-6.65)
     this.sun.castShadow=true
     const cam=this.sun.shadow.camera
     Object.assign(cam,{left:-12.5,right:12.5,top:11.5,bottom:-11.5,near:.1,far:38});cam.updateProjectionMatrix()
     this.sun.shadow.mapSize.set(2048,2048)
-    this.sun.shadow.bias=-.00015;this.sun.shadow.normalBias=.019
-    const bounce=new T.HemisphereLight('#fff1ef','#86abf3',1.54)
-    const rim=new T.DirectionalLight('#92eeff',1.52);rim.position.set(1,3,-7)
-    this.world.add(this.sun,this.sun.target,bounce,rim)
+    this.sun.shadow.intensity=.78
+    this.sun.shadow.bias=-.00017;this.sun.shadow.normalBias=.016
+    const bounce=new T.HemisphereLight('#acd9ff','#839ee8',1.31)
+    const fill=new T.DirectionalLight('#fff0e5',1.64);fill.position.set(-3.6,3.8,6.9)
+    this.world.add(this.sun,this.sun.target,bounce,fill)
     this.island=new Island(library,game)
     this.pieces=new Pieces(library,game)
     this.world.add(this.island.group,this.pieces.group)
@@ -116,7 +122,8 @@ export class Board implements Surface{
     const target=this.framing=frameIsland(this.game,this.zone.getBoundingClientRect(),w,h,this.view.fov)
     if(!was||!prefs.motion||!this.on||was.elevation!==target.elevation){
       this.elevation=target.elevation
-      this.shift=target.shiftY;this.horizontal=target.shiftX
+      const {shiftX,shiftY}=this.shot?.final?screenCenter:target
+      this.shift=shiftY;this.horizontal=shiftX
       this.fovDistance=target.distance
     }
     this.dirty=true
@@ -131,8 +138,10 @@ export class Board implements Surface{
   private updateCamera(amount:number){
     const f=this.framing
     if(f){
-      this.horizontal+=(f.shiftX-this.horizontal)*amount
-      this.shift+=(f.shiftY-this.shift)*amount
+      // The HUD leaves the screen for the last shot, including on landscape phones.
+      const {shiftX,shiftY}=this.shot?.final?screenCenter:f
+      this.horizontal+=(shiftX-this.horizontal)*amount
+      this.shift+=(shiftY-this.shift)*amount
       this.fovDistance+=(f.distance-this.fovDistance)*amount
     }
     this.limit()
@@ -152,6 +161,7 @@ export class Board implements Surface{
     this.view.updateMatrixWorld(true)
   }
   update(game:Game,events:GameEvent[]=[],factor=1){
+    if(game.winner!==this.game.winner)this.winningTile=game.winner===null?undefined:finaleTile(game,this.game)
     this.game=game;this.dirty=true
     this.pieces.update(game,events,factor)
     const ev=events.find(e=>e.type==='move'&&e.player===0)
@@ -159,18 +169,33 @@ export class Board implements Surface{
     this.markersFor()
   }
   mark(f:BoardFocus){
-    if(!f.trial)this.cancelled=-1
+    if(!f.trial&&this.game.winner===null&&this.game.players[0].units.length)this.cancelled=-1
     const t=f.trial
-    const shot=t&&prefs.motion&&!prefs.quickRolls&&this.cancelled!==t.tile
-    if(!shot&&this.shot)this.restoreCamera()
-    if(shot){
+    const automatic=prefs.motion&&!prefs.quickRolls
+    const finale=automatic&&this.shot?.final
+    if(!finale&&t&&automatic&&this.cancelled!==t.tile){
       this.shot??={tile:t.tile,zoom:this.desiredZoom,x:this.targetX,z:this.targetZ}
       const {x,z}=xy(this.game,t.tile)
       this.targetX=x;this.targetZ=z
-      this.desiredZoom=Math.max(this.shot.zoom,t.state==='ready'?1.92:t.state==='rolling'?2.29:2.13)
-    }
+      this.desiredZoom=Math.max(this.shot.zoom,t.state==='ready'?2.03:t.state==='rolling'?2.49:2.29)
+    }else if(!finale&&this.shot)this.restoreCamera()
     this.focus=f
     this.pieces.mark(f);this.markersFor();this.dirty=true
+  }
+  /** One final look at the deciding site. A drag, pinch or wheel gesture
+   * relinquishes this shot through the same path as an encounter. */
+  finale(durationMs:number){
+    if(!prefs.motion||prefs.quickRolls||durationMs<=0||this.shot?.final)return
+    const tile=this.winningTile??finaleTile(this.game)
+    if(tile===undefined)return
+    this.pieces.finale(tile,durationMs)
+    if(this.cancelled===tile||this.inputs.size)return
+    this.shot??={tile,zoom:this.desiredZoom,x:this.targetX,z:this.targetZ}
+    this.shot.tile=tile;this.shot.final={start:this.elapsed,end:this.elapsed+durationMs/1000}
+    const {x,z}=xy(this.game,tile)
+    this.targetX=x;this.targetZ=z
+    this.desiredZoom=Math.max(this.shot.zoom,this.zoom,2.43)
+    this.markersFor();this.dirty=true
   }
   private restoreCamera(manual=false){
     if(!this.shot)return
@@ -411,7 +436,8 @@ export class Board implements Surface{
     if(document.hidden||!this.width||!this.height)return
     const motion=prefs.motion
     const f=this.framing!
-    const moving=Math.abs(f.shiftX-this.horizontal)>.00025||Math.abs(f.shiftY-this.shift)>.00025||Math.abs(f.distance-this.fovDistance)>.003||Math.abs(this.desiredZoom-this.zoom)>.001||Math.abs(this.targetX-this.dx)>.002||Math.abs(this.targetZ-this.dz)>.002
+    const {shiftX,shiftY}=this.shot?.final?screenCenter:f
+    const moving=Math.abs(shiftX-this.horizontal)>.00025||Math.abs(shiftY-this.shift)>.00025||Math.abs(f.distance-this.fovDistance)>.003||Math.abs(this.desiredZoom-this.zoom)>.001||Math.abs(this.targetX-this.dx)>.002||Math.abs(this.targetZ-this.dz)>.002
     if(!this.dirty&&!moving){
       if(!motion&&!this.pieces.moving)return
       if(ms-this.lastRender<(this.low?32:15.5))return
@@ -420,9 +446,11 @@ export class Board implements Surface{
     this.dt=Math.min((ms-(this.last||ms))*.001,.18)
     this.last=ms
     this.elapsed+=this.dt
-    if(moving||this.dirty||this.tilt>.001&&!this.shot)this.updateCamera(motion?1-Math.exp(-(this.shot?5.8:12)*this.dt):1)
+    if(this.shot?.final&&this.elapsed>=this.shot.final.end){this.restoreCamera();this.markersFor()}
+    const rate=this.shot?.final?6.4*Math.min(1,(this.elapsed-this.shot.final.start)/.26):this.shot?5.8:12
+    if(moving||this.dirty||this.tilt>.001&&!this.shot)this.updateCamera(motion?1-Math.exp(-rate*this.dt):1)
     this.island.tick(motion?this.elapsed:0)
-    this.pieces.tick(this.elapsed,this.dt,motion)
+    this.pieces.tick(this.elapsed,this.dt,motion,this.view,this.width,this.height)
     this.positionMarkers()
     this.renderer.render(this.world,this.view)
     this.dirty=this.tilt>.001&&!this.shot
@@ -439,11 +467,13 @@ export class Board implements Surface{
   }
   suspend(v:boolean){
     this.on=!v;cancelAnimationFrame(this.raf)
+    if(v&&this.shot?.final)this.restoreCamera()
     if(v){clearTimeout(this.hold);this.inputs.clear();this.pieces.hoverAt(-1);this.hovered=-1;this.first=0;this.frames=0}
     else {this.dirty=true;this.last=performance.now();this.raf=requestAnimationFrame(this.frame)}
   }
   stats(){return {mode:this.mode,quality:this.low?'low':'high',fps:this.fps,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,
-    zoom:this.zoom,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,gpu:this.memory}}
+    zoom:this.zoom,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,gpu:this.memory,
+    lift:this.pieces.spirit?.position.y??0,lids:this.pieces.cells.filter(c=>c.lid).length}}
   destroy(){
     this.suspend(true);this.abort.abort();this.obs.disconnect()
     this.island.dispose();this.pieces.dispose();this.sun.shadow.dispose()

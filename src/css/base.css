@@ -17,7 +17,7 @@
 }
 body,html,#stage{position:relative;width:100%;height:100%;height:100dvh;overflow:hidden}
 body{color:var(--cream);font:400 18px/1.26 Harlampy,sans-serif;overscroll-behavior:none}
-#stage{isolation:isolate;user-select:none;touch-action:manipulation}
+#stage{isolation:isolate;user-select:none;touch-action:manipulation;overflow:clip}
 button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit;-webkit-tap-highlight-color:transparent}
 button,a,input,summary{touch-action:manipulation}
 button{display:inline-flex;justify-content:center;align-items:center;gap:8px;cursor:pointer;background:none;padding:0;outline:0;border:0;border-radius:12px;transition:background .16s,color .16s,opacity .16s,transform .18s var(--ease),box-shadow .16s,border-color .16s}

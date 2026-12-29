@@ -4,10 +4,12 @@ import {palette} from '../assets'
 import {prefs} from '../state'
 import {Library,kinds,slab,lineGeometry} from './library'
 import {xy,type BoardFocus} from './types'
+import {ReleasedIdol} from './release'
 
 const up=.046
 const tones=['#ffc66d','#ce8aff','#ff7934','#34ffd6']
-const gateColors=['#e34f2b','#447fd6','#29997c','#9c65bb']
+const gateColors=['#963f2f','#2b578f','#206956','#65477d']
+const baseColors=['#833629','#224274','#15544d','#5f3971']
 const progress=(t:number)=>Math.max(0,Math.min(1,t))
 const ease=(t:number)=>t*t*(3-2*t)
 const freeSprites=(group:T.Object3D)=>group.traverse(n=>{if(n instanceof T.Sprite)n.material.dispose()})
@@ -21,6 +23,8 @@ interface Cell{
   key:string
   anim?:{start:number,length:number,make:()=>void,built:boolean}
   arrival?:{start:number,length:number}
+  departure?:{start:number,length:number}
+  lid?:{start:number,length:number,mixer:T.AnimationMixer,duration:number}
   custom:((t:number)=>void)[]
 }
 interface Hero{
@@ -35,13 +39,15 @@ interface Hero{
   team:number
   tile:number
   scale:number
+  direction:number
   pose?:{start:number,length:number,from:T.Vector3,to:T.Vector3,dying:boolean}
   remove:number
   idle:number
 }
 function spread(n:number,index:number,hasProp:boolean,camp:boolean){
-  if(n===1)return [hasProp?.174:0,hasProp?.19:0]
+  if(n===1)return [hasProp?.21:0,hasProp?.205:0]
   if(n===2)return [index===0?-.219:.219,hasProp?.183:0]
+  if(n===3&&camp)return [[0,.252],[-.299,.047],[.299,.047]][index]!
   if(n===3)return [[0,.212],[-.278,hasProp?.086:-.154],[.278,hasProp?.086:-.154]][index]!
   const a=2*Math.PI*index/n+.12
   const rad=camp?.369:.324
@@ -49,10 +55,11 @@ function spread(n:number,index:number,hasProp:boolean,camp:boolean){
 }
 export class Pieces{
   group=new T.Group()
+  spirit?:ReleasedIdol
   cells:Cell[]=[]
   heroes=new Map<number,Hero>()
   private frameGeo=lineGeometry(.97,.97,.109,.043)
-  private blockGeo=slab(.952,.244,.952,.085,true)
+  private blockGeo=slab(.962,.244,.962,.059,true)
   private backs:T.InstancedMesh
   private shadowGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
   private contacts:T.InstancedMesh
@@ -63,6 +70,9 @@ export class Pieces{
   private dotInner=new T.CircleGeometry(.048,20).rotateX(-Math.PI/2)
   private keyGlow=new T.Group()
   private castLight=new T.Group()
+  private lantern=new T.PointLight('#ffba69',0,2.55)
+  private wave:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
+  private impact?:{tile:number,start:number,length:number,lost:boolean,final:boolean}
   private castingSince=0
   private gesture?:{uid:number,clip:string,length:number}
   private pointGlow=new T.Mesh(this.frameGeo)
@@ -70,7 +80,7 @@ export class Pieces{
   private hover=-1
   private focus:BoardFocus={selected:-1,next:[],pointing:null,peeking:false,active:true}
   private now=0
-  private bursts:{node:T.Sprite,t:number,v:T.Vector3}[]=[]
+  private bursts:{node:T.Sprite,t:number,duration:number,start:T.Vector3,v:T.Vector3,arc:number,size:number}[]=[]
   private animatingUntil=0
   private pulse:T.MeshBasicMaterial
   private halo:T.MeshBasicMaterial
@@ -83,18 +93,20 @@ export class Pieces{
     this.status=game
     this.backs=new T.InstancedMesh(this.blockGeo,lib.tile(null,0),100)
     this.backs.castShadow=true;this.backs.receiveShadow=true
-    this.shadowMat=new T.MeshBasicMaterial({map:lib.maps.get('soft'),color:'#140f2b',transparent:true,opacity:.58,depthWrite:false})
+    this.shadowMat=new T.MeshBasicMaterial({map:lib.maps.get('soft'),color:'#0a162a',transparent:true,opacity:.71,depthWrite:false})
     this.contacts=new T.InstancedMesh(this.shadowGeo,this.shadowMat,104)
     this.group.add(this.backs,this.contacts)
     const base=lib.flat('#ffd471')
     const pulse=this.pulse=new T.MeshBasicMaterial({color:'#fff5ad',transparent:true,opacity:.85,depthWrite:false})
     this.halo=new T.MeshBasicMaterial({map:lib.maps.get('soft'),color:'#ffdd69',transparent:true,opacity:.3,depthWrite:false,blending:T.AdditiveBlending})
     this.selectMat=new T.MeshBasicMaterial({color:'#fff8bc',transparent:true,opacity:.9,depthWrite:false})
+    this.wave=new T.Mesh(this.shadowGeo,new T.MeshBasicMaterial({map:lib.maps.get('circle'),transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+    this.wave.visible=false
     this.selectedRing=new T.Mesh(this.frameGeo,this.selectMat)
     this.selectedRing.position.y=up+.016;this.selectedRing.visible=false
-    this.effectMats.push(pulse,this.selectMat,this.halo)
+    this.effectMats.push(pulse,this.selectMat,this.halo,this.wave.material)
     this.pointGlow.material=lib.flat('#fff8d2');this.pointGlow.visible=false
-    this.group.add(this.pointGlow,this.highlights,this.keyGlow,this.selectedRing,this.castLight)
+    this.group.add(this.pointGlow,this.highlights,this.keyGlow,this.selectedRing,this.castLight,this.lantern,this.wave)
     for(let i=0;i<100+game.players.length;i++){
       const group=new T.Group()
       const {x,z}=xy(game,i)
@@ -112,14 +124,22 @@ export class Pieces{
     this.update(game)
   }
   private batches(){
-    const pose=new T.Matrix4()
+    const pose=new T.Matrix4(),tint=new T.Color()
     let hidden=0,shadows=0
     for(const c of this.cells){
       const flip=!!c.anim
       const closed=c.slab.material===this.backs.material
       c.slab.visible=flip||!closed
       const {x,z}=c.group.position
-      if(!flip&&closed)this.backs.setMatrixAt(hidden++,pose.makeTranslation(x,up-.122,z))
+      if(!flip&&closed){
+        // A broad patch of sky light crosses the board from the northeast.
+        // The tint depends only on position, never on a hidden tile's contents.
+        const warmth=(x-z+9)/18
+        const light=.62+.46*warmth+.21*(1-(x*x+z*z)/41)
+        tint.setRGB(.37+1.43*warmth,.62+.6*warmth,1.04-.14*warmth).multiplyScalar(light)
+        this.backs.setColorAt(hidden,tint)
+        this.backs.setMatrixAt(hidden++,pose.makeTranslation(x,up-.122,z))
+      }
       if(flip||closed)continue
       const kind=visibleKind(this.status,c.id)
       const building=this.status.tiles[c.id]?.building
@@ -132,18 +152,19 @@ export class Pieces{
       this.contacts.setMatrixAt(shadows++,pose)
     }
     this.backs.count=hidden;this.contacts.count=shadows
+    if(this.backs.instanceColor)this.backs.instanceColor.needsUpdate=true
     for(const batch of [this.backs,this.contacts]){
       batch.instanceMatrix.needsUpdate=true
       batch.computeBoundingSphere()
     }
   }
-  private ornament(c:Cell,kind:TileKind|'camp'|null,spent:boolean,game:Game){
+  private ornament(c:Cell,kind:TileKind|'camp'|null,spent:boolean,game:Game,openAt?:number){
     const lib=this.lib,i=c.id,land=c.land
     const tile=game.tiles[i], building=tile?.building
     const camp=i>=100?game.players[i-100]:undefined
     const peeking=tile&&!tile.open&&!!kind
     const hasFigure=game.players.some(p=>p.units.some(u=>u.pos===i))
-    freeSprites(land);land.clear();c.custom=[]
+    freeSprites(land);land.clear();c.custom=[];c.lid=undefined
     c.slab.material=camp?lib.std(gateColors[camp.id],true):lib.tile(kind,i,spent)
     c.frame.visible=!!(camp||building||peeking)
     if(c.frame.visible)c.frame.material=lib.flat(peeking?'#94fff5':palette[camp?.id??building?.owner??0])
@@ -168,13 +189,14 @@ export class Pieces{
       const pad=new T.Mesh(this.blockGeo,lib.std('#494d5d',true))
       pad.scale.set(1.02,1.3,1.02);pad.position.y=-.385;pad.castShadow=true;pad.receiveShadow=true
       land.add(pad)
+      const fireX=hasFigure?.337:.283,fireZ=hasFigure?-.172:.111
       add('camp',-.097,-.215,camp.level===3?.79:.697,.16,0,team)
-      const flame=add('campfire',.283,.111,.276,.15,.008).getObjectByName('Flame')
-      flag(team,.29,-.321,.577)
-      if(camp.level>=2)add('crate',-.3,.162,.232,.21)
-      if(camp.level>=3)add('crate',-.246,.252,.18,.092,.17)
+      const flame=add('campfire',fireX,fireZ,hasFigure?.222:.276,.15,.008).getObjectByName('Flame')
+      flag(team,.321,-.305,camp.side==='south'?.59:.705)
+      if(camp.level>=2)add('crate',-.3,hasFigure?-.105:.162,.232,.21)
+      if(camp.level>=3)add('crate',-.246,hasFigure?-.06:.252,.18,.092,.17)
       if(flame)c.custom.push(t=>{flame.scale.y=1+.096*Math.sin(7*t)+.06*Math.sin(13*t)})
-      glow(.288,.201,.13,.63,'#ffb343',.6)
+      glow(fireX,.201,fireZ,.64,'#ffb343',.66)
       return
     }
     if(kind==='camp')return
@@ -199,17 +221,19 @@ export class Pieces{
     }
     if(kind==='idol'){
       const id=IDOL_TILES.indexOf(i)
-      const body=add(spent?'released':'idol-'+id,0,hasFigure?-.18:-.035,spent?.52:1.04,-.035,.001)
+      const body=add(spent?'released':'idol-'+id,hasFigure?-.175:0,hasFigure?-.21:-.035,spent?.52:hasFigure?.98:1.04,-.035,.001)
       if(!spent){
         const head=body.getObjectByName('Head')
         const tint=tones[id]
-        glow(0,.27,.11,1.07,tint,.24)
+        const {x,z}=body.position
+        glow(x,.27,z+.14,1.28,tint,.31)
+        lib.sprite(land,'soft',tint,2.52,x,.27,z-.28,.4)
         const halo=lib.sprite(land,'star','#fff5a9',.22,.31,.73,.01,.9)
         const y=head?.position.y??0
         c.custom.push(t=>{
           if(head){head.position.y=y+.046*Math.sin(t*1.83+i);head.rotation.y=.108*Math.sin(t*.94+i)}
           halo.material.opacity=Math.max(0,Math.sin(t*2.3+i))**5
-          halo.position.x=.35*Math.sin(t*.64+i);halo.position.y=.6+.34*Math.cos(t*.64+i)
+          halo.position.x=x+.35*Math.sin(t*.64+i);halo.position.y=.6+.34*Math.cos(t*.64+i);halo.position.z=z
         })
       }
       return
@@ -228,7 +252,12 @@ export class Pieces{
       if(clip){
         const mixer=new T.AnimationMixer(model)
         const a=mixer.clipAction(clip)
-        a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1).play();mixer.update(clip.duration)
+        a.clampWhenFinished=true;a.setLoop(T.LoopOnce,1).play()
+        if(openAt===undefined)mixer.update(clip.duration)
+        else{
+          c.lid={start:openAt,length:.26,mixer,duration:clip.duration}
+          this.animatingUntil=Math.max(this.animatingUntil,openAt+.26)
+        }
       }
     }
     if(lift||kind==='magic'||kind==='altar'||kind==='fertility'){
@@ -249,8 +278,8 @@ export class Pieces{
   private createHero(u:Unit,p:Player) {
     const group=new T.Group(),lib=this.lib
     const body=lib.place(group,'explorer',0,.068,0,.926,-.2,p.id)
-    const base=new T.Mesh(this.baseGeo,lib.std(palette[p.id]))
-    base.position.y=.031;base.castShadow=true
+    const base=new T.Mesh(this.baseGeo,lib.std(baseColors[p.id]))
+    base.position.y=.031;base.castShadow=true;base.receiveShadow=true
     const rim=new T.Mesh(this.rimGeo,lib.flat(palette[p.id]))
     rim.position.y=.064
     const contact=new T.Mesh(this.shadowGeo,this.shadowMat)
@@ -260,7 +289,7 @@ export class Pieces{
     const mixer=new T.AnimationMixer(body)
     const clips:Record<string,T.AnimationAction>={}
     for(const c of lib.models.get('explorer')!.animations)clips[c.name]=mixer.clipAction(c)
-    const h:Hero={group,body,base,rim,mixer,clips,clip:'',uid:u.id,team:p.id,tile:u.pos,scale:1,remove:0,idle:0}
+    const h:Hero={group,body,base,rim,mixer,clips,clip:'',uid:u.id,team:p.id,tile:u.pos,scale:1,direction:0,remove:0,idle:0}
     this.clip(h,'Idle');mixer.update(.11*u.id)
     this.heroes.set(u.id,h)
     return h
@@ -270,14 +299,36 @@ export class Pieces{
     h.group.removeFromParent()
     this.heroes.delete(h.uid)
   }
-  private burst(tile:number,color:string,n=8){
+  private burst(tile:number,color:string,n=8,speed=1,path:'spark'|'rise'|'fall'='spark',delay=0){
     if(!prefs.motion)return
-    const o=this.cells[tile].group.position
+    const start=this.cells[tile].group.position.clone()
+    start.y=path==='fall'?.58:path==='rise'?.38:.12
+    const tempo=speed*(prefs.quickRolls?1.7:1)
     for(let i=0;i<n;i++){
-      const phase=i*2.4+tile*4
-      const s=this.lib.sprite(this.group,'star',color,.29,o.x,.12,o.z,1)
-      const v=new T.Vector3(Math.cos(phase)*.72,.38+(i*3%7)*.126,Math.sin(phase)*.72)
-      this.bursts.push({node:s,t:this.now,v})
+      const phase=i*2.4+tile*4, variation=(i*3%7)/6
+      const size=(path==='spark'?.21:.27)+.14*variation
+      const node=this.lib.sprite(this.group,'star',color,size,start.x,start.y,start.z,0)
+      const r=.49+.47*variation
+      const v=new T.Vector3(Math.cos(phase)*r,path==='fall'?-.54:path==='rise'?.91+.78*variation:.26,Math.sin(phase)*r)
+      const t=this.now+(delay+i*.013)/tempo
+      const duration=((path==='spark'?.43:.69)+.21*variation)/tempo
+      this.bursts.push({node,t,duration,start,v,arc:path==='rise'?.13:.25+.2*variation,size})
+    }
+  }
+  private accent(tile:number,lost:boolean,length=.89,final=false){
+    if(!prefs.motion||prefs.quickRolls)return
+    this.impact={tile,start:this.now,length,lost,final}
+    this.animatingUntil=Math.max(this.animatingUntil,this.now+length)
+  }
+  finale(tile:number,durationMs:number){
+    const {winner,log}=this.status
+    const last=log.at(-3)
+    const lost=winner===null||last?.type==='death'&&last.player===0
+    this.accent(tile,lost,durationMs/1000,true)
+    if(lost)return
+    this.burst(tile,'#ffe8a3',18,1,'rise',.18)
+    for(const h of this.heroes.values())if(h.team===winner&&!h.remove){
+      this.clip(h,'Cheer');h.idle=this.now+1.6
     }
   }
   update(game:Game,events:GameEvent[]=[],factor=1){
@@ -286,7 +337,8 @@ export class Pieces{
     const animated=prefs.motion&&events.length>0
     const move=events.find(e=>e.type==='move')
     const all=game.players.flatMap(p=>p.units.map(u=>({p,u})))
-    const speed=Math.max(1,factor)
+    const finale=animated&&events.some(e=>e.type==='victory'||e.type==='eliminated'&&e.player===0)
+    const speed=finale?1:Math.max(1,factor)
     for(const c of this.cells){
       const i=c.id
       const tile=game.tiles[i]
@@ -299,9 +351,21 @@ export class Pieces{
       const rotate=animated&&events.some(e=>e.type==='reveal'&&e.tile===i)
       const placed=animated&&events.some(e=>(e.type==='build'&&e.tile===i)||(e.type==='upgrade'&&e.player===camp?.id))
       c.arrival=placed?{start:now,length:.425/speed}:undefined
-      c.land.scale.setScalar(1);c.land.position.y=up
+      c.land.scale.setScalar(1);c.land.position.set(0,up,0)
+      c.departure=animated&&kind==='idol'&&!occupied&&events.some(e=>e.type==='death'&&e.tile===i)?
+        {start:now,length:1.07/speed}:undefined
       if(placed)this.animatingUntil=Math.max(this.animatingUntil,now+.425/speed)
-      const make=()=>this.ornament(c,kind,!!tile?.spent,game)
+      const openAt=rotate&&kind==='cache'&&tile?.spent&&!prefs.quickRolls&&game.active===0?now+.315:undefined
+      if(animated&&!prefs.quickRolls&&kind==='idol'&&tile?.spent&&
+        events.some(e=>e.type==='idol'&&e.player===0&&e.tile===i&&e.success)){
+        const head=c.land.getObjectByName('Head')
+        if(head){
+          this.spirit?.dispose()
+          this.spirit=new ReleasedIdol(this.group,head,this.lib,tones[IDOL_TILES.indexOf(i)],now)
+          this.animatingUntil=Math.max(this.animatingUntil,now+1.1)
+        }
+      }
+      const make=()=>this.ornament(c,kind,!!tile?.spent,game,openAt)
       if(rotate){
         c.anim={start:now,length:.39/speed,make,built:false}
         this.animatingUntil=Math.max(this.animatingUntil,now+.47/speed)
@@ -315,10 +379,18 @@ export class Pieces{
       if(h.remove)continue
       const death=events.find(e=>e.type==='death'&&e.unit===id)
       if(death&&animated){
-        const to=this.cells[death.tile!].group.position.clone();to.y=up
-        h.pose={start:now,length:.36/speed,from:h.group.position.clone(),to,dying:true}
+        // A figure already facing the idol must fall in its own place.
+        // Only a move that has not reached the site still needs a walking pose.
+        if(h.tile===death.tile){
+          h.pose=undefined
+          this.clip(h,'Death_A',true)
+        }else{
+          const to=this.cells[death.tile!].group.position.clone();to.y=up
+          h.pose={start:now,length:.32/speed,from:h.group.position.clone(),to,dying:true}
+          this.clip(h,'Walking_B')
+        }
+        h.mixer.timeScale=speed
         h.remove=now+1.07/speed
-        this.clip(h,'Walking_B')
         this.animatingUntil=Math.max(this.animatingUntil,h.remove)
       }else this.removeHero(h)
     }
@@ -330,6 +402,7 @@ export class Pieces{
       const camp=u.pos>=100
       const occupied=camp||game.tiles[u.pos]?.kind!=='empty'||!!game.tiles[u.pos]?.building
       const [x,z]=spread(stack.length,i,occupied,camp)
+      h.direction=camp&&stack.length>1?-x*1.35:p.id%2===0?.34:-.34
       const base=xy(game,u.pos),target=new T.Vector3(base.x+x,up+.006,base.z+z)
       h.scale=stack.length===1?(camp?.74:occupied?.862:.935):Math.max(.34,Math.min(.717,1.105/Math.sqrt(stack.length)))
       const from=h.group.position.clone()
@@ -348,20 +421,24 @@ export class Pieces{
         h.group.position.copy(target)
         h.group.scale.setScalar(h.scale)
       }
-      if(!current&&animated)this.burst(u.pos,'#fff78a')
+      if(!current&&animated)this.burst(u.pos,'#fff78a',7,speed)
       if(events.some(e=>(e.type==='upgrade'&&e.player===p.id)||(e.type==='victory'&&game.winner===p.id))){
         this.clip(h,'Cheer');h.idle=now+1.6
       }
-      if(events.some(e=>e.type==='build'&&e.tile===u.pos)){
+      else if(events.some(e=>e.type==='build'&&e.tile===u.pos)){
         this.clip(h,'Interact',true);h.idle=now+1.08
       }
       if(move?.unit===u.id&&game.tiles[move.tile!]?.spent)h.idle=now+.2
     }
     for(const e of events)if(e.tile!==undefined){
-      if(e.type==='build'||e.type==='peek'||e.type==='recruit')this.burst(e.tile,'#ffe877')
-      if(e.type==='idol')this.burst(e.tile,e.success?'#ffeb8c':'#ff623c',15)
-      if(e.type==='blocked')this.burst(e.tile,'#fdb991',5)
-      if(e.type==='reveal')this.burst(e.tile,'#b3fffc',5)
+      if(e.type==='build'||e.type==='peek')this.burst(e.tile,'#ffe877',8,speed,'spark',e.type==='build'?.22:0)
+      if(e.type==='idol'&&e.success)this.burst(e.tile,'#ffe595',14,speed,'rise')
+      if(e.type==='death'){
+        this.burst(e.tile,'#ff6640',10,speed,'fall')
+        this.accent(e.tile,true,.89/speed)
+      }
+      if(e.type==='blocked')this.burst(e.tile,'#fdb991',5,speed)
+      if(e.type==='reveal')this.burst(e.tile,'#b3fffc',5,speed,'spark',.21)
     }
   }
   private trial(next:BoardFocus['trial']){
@@ -374,21 +451,58 @@ export class Pieces{
     const {tile,state,reward,unit}=next
     const active=state==='rolling'
     const resolved=state==='won'||state==='other'||state==='lost'
-    const color=state==='won'?'#86ffbd':state==='other'?'#a2edff':state==='lost'?'#ff785f':reward?'#ffe786':'#ffe6a4'
+    const color=state==='won'?'#ffe8a5':state==='other'?'#a2edff':state==='lost'?'#ff7056':reward?'#ffe786':'#ffe6a4'
     this.castingSince=this.now
     this.castLight.position.copy(this.cells[tile].group.position)
     this.castLight.position.y=up
-    const aura=this.lib.sprite(this.castLight,'light',color,2.1,0,.31,0,.38)
+    const aura=this.lib.sprite(this.castLight,'soft',color,2.93,0,.39,-.27,.39)
     aura.renderOrder=2
     if(!resolved){
-      for(let i=0;i<5;i++)this.lib.sprite(this.castLight,'star',color,.17,.48,.1,0,.72)
-    }else if(!this.status.tiles[tile]?.kind||this.status.tiles[tile].kind!=='idol'||reward){
-      this.burst(tile,color,reward?14:9)
+      for(let i=0;i<6;i++)this.lib.sprite(this.castLight,'star',color,.19,.48,.1,0,.72)
+    }else if(!this.impact?.final){
+      if(state!=='other')this.accent(tile,state==='lost')
+      if((this.status.tiles[tile]?.kind!=='idol'||reward)&&!this.heroes.get(unit??-1)?.remove){
+        this.burst(tile,color,reward?12:8,1,state==='lost'?'fall':reward?'rise':'spark')
+      }
     }
     if(unit&&(active||resolved)){
       this.gesture={uid:unit,clip:active?reward?'PickUp':'Interact':state==='lost'?'Hit_A':'Cheer',length:active?1.13:1.55}
     }
     this.animatingUntil=Math.max(this.animatingUntil,this.now+1.6)
+  }
+  private light(t:number,motion:boolean){
+    // Keep a single non-shadow-casting source in the scene. Moving it avoids
+    // recompiling every material as an encounter opens or resolves.
+    const focus=this.focus
+    const lamp=this.lantern
+    const trial=motion&&!prefs.quickRolls?focus.trial:undefined
+    const hero=focus.active&&!focus.peeking?this.heroes.get(focus.selected):undefined
+    const target=focus.station==='battle'?focus.pointing:null
+    const flash=this.impact
+    this.wave.visible=false
+    if(flash&&(!motion||prefs.quickRolls||t>=flash.start+flash.length))this.impact=undefined
+    const at=this.impact?.tile??trial?.tile??target
+    const pos=at!=null?this.cells[at].group.position:hero?.group.position
+    if(!pos){lamp.intensity=0;return}
+    const lost=this.impact?.lost??(trial?.state==='lost')
+    lamp.color.setHex(lost?0xff4928:trial?.state==='other'?0x75e7ff:0xffbd63)
+    const dt=t-this.castingSince
+    let power=at==null?.32:trial?.state==='rolling'?1.32+.54*(1-Math.exp(-dt*2)):.95
+    let height=1.09
+    if(this.impact){
+      const {start,length,final}=this.impact
+      const u=progress((t-start)/length),pulse=Math.sin(Math.PI*Math.sqrt(u))**2
+      const radius=lost?2.45-1.6*ease(u):.68+(final?2.9:2.44)*(1-(1-u)**3)
+      this.wave.visible=true
+      this.wave.position.set(pos.x,up+.031,pos.z)
+      this.wave.scale.set(radius,1,radius)
+      this.wave.material.color.setHex(lost?0xff5338:0xffd469)
+      this.wave.material.opacity=pulse*(lost?.35:final?.19:.28)
+      height=lost?1.05-.36*ease(u):1.02+.46*ease(u)
+      power+=(final?2.36:1.75)*pulse
+    }
+    lamp.position.set(pos.x-.27,height,pos.z+.59)
+    lamp.intensity=power
   }
   mark(f:BoardFocus){
     this.trial(f.trial)
@@ -436,7 +550,7 @@ export class Pieces{
       this.pointGlow.material=this.lib.flat(this.focus.next.includes(c.id)?'#ffffff':'#9cffff')
     }
   }
-  tick(t:number,delta:number,motion:boolean){
+  tick(t:number,delta:number,motion:boolean,camera:T.PerspectiveCamera,width:number,height:number){
     this.now=t
     this.showtime+=motion?delta:0
     const clock=this.showtime
@@ -445,13 +559,19 @@ export class Pieces{
     this.halo.opacity=motion?.26+.073*Math.sin(clock*4.6):.245
     this.selectMat.opacity=motion?.8+.19*Math.cos(clock*3.1):1
     const trial=this.focus.trial
-    if(this.castLight.children.length&&trial){
+    this.light(t,motion)
+    if(this.spirit&&!this.spirit.tick(t,camera,width,height)){
+      this.spirit.dispose()
+      this.spirit=undefined
+    }
+    this.castLight.visible=motion&&!prefs.quickRolls
+    if(this.castLight.visible&&this.castLight.children.length&&trial){
       const dt=t-this.castingSince,active=trial.state==='rolling',stage=this.castLight.children as T.Sprite[]
-      stage[0].material.opacity=stage.length===1?.18+.8*Math.exp(-dt*3):active?.29+.12*Math.sin(dt*8):.19+.04*Math.sin(dt*2.7)
+      stage[0].material.opacity=stage.length===1?.19+.4*Math.exp(-dt*3):active?.38+.09*Math.sin(dt*5):.21+.04*Math.sin(dt*2.7)
       for(let i=1;i<stage.length;i++){
-        const star=stage[i],fraction=(dt*(active?.69:.29)+i*.2)%1
+        const star=stage[i],fraction=(dt*(active?.69:.29)+i/6)%1
         const angle=i*2.51+dt*(active?3.5:1.2)
-        const radius=.49-.23*fraction
+        const radius=.69-.2*fraction
         star.position.set(Math.sin(angle)*radius,.05+fraction*1.04,Math.cos(angle)*radius)
         star.material.opacity=.86*Math.sin(fraction*Math.PI)
         star.material.rotation=angle*.5
@@ -465,6 +585,12 @@ export class Pieces{
         c.group.rotation.x=Math.PI*(ease(pct)-(pct<.5?0:1))
         if(pct>=1){c.anim=undefined;changed=true}
       }
+      if(c.lid){
+        const {start,length,mixer,duration}=c.lid
+        const pct=motion&&!prefs.quickRolls?progress((t-start)/length):1
+        mixer.setTime(pct*duration)
+        if(pct>=1)c.lid=undefined
+      }
       if(c.arrival){
         const u=motion?progress((t-c.arrival.start)/c.arrival.length):1
         // A newly placed miniature settles onto its own square, with a much smaller second bounce.
@@ -472,6 +598,12 @@ export class Pieces{
         c.land.position.y=up+(u<.68 ? .42*(1-(u/.68)**2) : .056*4*bounce*(1-bounce))
         c.land.scale.setScalar(.44+.56*ease(progress(u/.52)))
         if(u>=1){c.arrival=undefined;c.land.position.y=up}
+      }
+      if(c.departure){
+        const u=motion?progress((t-c.departure.start)/c.departure.length):1
+        const room=.175*(1-ease(progress((u-.65)/.35)))
+        c.land.position.set(-room,up,-room)
+        if(u>=1)c.departure=undefined
       }
       if(motion)for(const animate of c.custom)animate(clock)
     }
@@ -497,7 +629,7 @@ export class Pieces{
           this.gesture=undefined
         }
         if(t>h.idle&&h.clip!=='Idle')this.clip(h,'Idle')
-        const dir=motion&&trial?.unit===h.uid&&['ready','rolling'].includes(trial.state)?-2.44:h.team%2===0?.34:-.34
+        const dir=motion&&trial?.unit===h.uid&&['ready','rolling'].includes(trial.state)?-2.44:h.direction
         h.body.rotation.y=motion?T.MathUtils.lerp(h.body.rotation.y,dir,1-Math.exp(-7*delta)):dir
       }
       const scale=h.remove&&t>h.remove-.17?Math.max(.001,size*(h.remove-t)/.17):size
@@ -505,13 +637,19 @@ export class Pieces{
       if(motion)h.mixer.update(delta*(h.pose?1.71:.89))
     }
     for(let i=this.bursts.length-1;i>=0;i--){
-      const b=this.bursts[i],dt=t-b.t
-      if(dt>.73||!motion){b.node.removeFromParent();b.node.material.dispose();this.bursts.splice(i,1);continue}
-      b.node.position.addScaledVector(b.v,delta);b.node.material.opacity=1-dt/.73
+      const b=this.bursts[i],u=(t-b.t)/b.duration
+      if(u>=1||!motion){b.node.removeFromParent();b.node.material.dispose();this.bursts.splice(i,1);continue}
+      if(u<0)continue
+      b.node.position.copy(b.start).addScaledVector(b.v,u*(2-u))
+      b.node.position.y=b.start.y+b.v.y*u+4*b.arc*u*(1-u)
+      b.node.material.opacity=Math.min(1,u*7,(1-u)*2)
+      b.node.material.rotation=u*1.6
+      b.node.scale.setScalar(b.size*(1-.45*u))
     }
   }
   get moving(){return this.now<this.animatingUntil}
   dispose(){
+    this.spirit?.dispose()
     freeSprites(this.group)
     for(const h of [...this.heroes.values()])this.removeHero(h)
     this.backs.dispose();this.contacts.dispose();this.shadowMat.dispose()

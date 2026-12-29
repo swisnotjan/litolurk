@@ -1,6 +1,6 @@
-import {art, tilePic} from './assets'
-import {BUILDINGS,FACTIONS,RESOURCES,SIDES,TILE_COUNTS,BLESSING_COUNTS,DECAY_COUNTS,buildCost, type Faction,type TileKind,type Game,type Card,type Side,type Difficulty} from './sim'
-import {prefs, setup, tr, escape, names, coord} from './state'
+import {tilePic} from './assets'
+import {BUILDINGS,FACTIONS,SIDES,TILE_COUNTS,BLESSING_COUNTS,DECAY_COUNTS,buildCost,type TileKind,type Game,type Card,type Side,type Difficulty} from './sim'
+import {prefs, setup, tr, escape, coord} from './state'
 import {ib,btn,icon,logo,picture,orn,toggle,choice,dialog,heading,avatar,printCost,type Glyph} from './ui'
 import {label,passive,spell,cardRule,tileRule,buildingRule,flavor} from './text'
 
@@ -13,51 +13,64 @@ export function goals(){
     <div><span>${picture('xp')}${tr('20 опыта','20 XP')}</span>${or}<span>${picture('idol-2')}${tr('3 идола','3 idols')}</span>${or}<span>${icon('flag',19)}${tr('Последний отряд','Last team standing')}</span></div></div>`
 }
 const difficultyText=(d:Difficulty)=>({
-  easy:tr('Бот рискует и медленнее строит','Takes risks and builds slowly'),
-  normal:tr('Бот сочетает стройку и бои','Balances building and combat'),
-  hard:tr('Бот планирует развитие на несколько ходов','Plans upgrades several turns ahead')
+  easy:tr('Рискует и медленно строит','Takes risks and builds slowly'),
+  normal:tr('Чередует стройку и бои','Balances building and combat'),
+  hard:tr('Планирует на несколько ходов вперёд','Plans several turns ahead')
 })[d]
 const howTo=()=>tr('Как играть','How to play')
 const soundBtn=()=>ib('mute',prefs.muted?tr('Включить звук','Enable sound'):tr('Выключить звук','Mute sound'),prefs.muted?'mute':'sound','glass')
 export function menu(saved:Game|null,volatile=false){
-  return `<nav class="menu-tools">${languages()}${soundBtn()}${ib('settings',tr('Настройки','Settings'),'settings','glass')}${ib('full',tr('Во весь экран','Full screen'),document.fullscreenElement?'small':'full','glass')}</nav>
-  <div class="home-stack">
+  const full=document.fullscreenElement
+  const settings=tr('Настройки','Settings')
+  return `<div class="home-stack">
     <h1>${logo()}</h1>
     <div class="island-rule" aria-hidden="true"><span></span>${picture('idol-2','crest')}<span></span></div>
-    <nav class="home-actions">
+    <nav class="home-actions" aria-label="${tr('Главное меню','Main menu')}">
       ${btn(saved?'continue':'new',saved?tr('Продолжить','Continue'):tr('Новая игра','New game'),'play','gold play')}
-      ${saved?`<div class="saved-state">${tr('Раунд','Round')} ${saved.round} · ${volatile?tr('Только в этой вкладке','This tab only'):label(saved.difficulty)+' · '+tr('Игроков','Players')+' '+saved.players.length}</div>${btn('new',tr('Новая игра','New game'),'compass','text-btn')}`:''}
-      ${!saved?btn('learn',tr('Обучение','Tutorial')+`<small>${tr('3 хода','3 turns')}</small>`,'compass','text-btn learn-link'):''}
-      ${btn('guide',tr('Правила','Field guide'),'book','text-btn')}
+      ${saved?`<div class="saved-state">${tr('Раунд','Round')} ${saved.round} · ${volatile?tr('Только в этой вкладке','This tab only'):label(saved.difficulty)+' · '+tr('Игроков','Players')+' '+saved.players.length}</div>`:''}
+      <div class="home-links">
+        ${saved?btn('new',tr('Новая игра','New game'),'compass','text-btn'):
+          btn('learn',tr('Обучение','Tutorial')+`<small>${tr('3 хода','3 turns')}</small>`,'compass','text-btn learn-link')}
+        ${btn('guide',tr('Правила','Field guide'),'book','text-btn')}
+      </div>
     </nav>
   </div>
+  <nav class="menu-tools" aria-label="${settings}">${languages()}${soundBtn()}${ib('settings',settings,'settings','glass')}${ib('full',full?tr('Выйти из полноэкранного режима','Exit full screen'):tr('Во весь экран','Full screen'),full?'small':'full','glass')}</nav>
   <div class="about-link">${btn('about',tr('Об игре','About'),'info','low')}</div>`
 }
 export function initCover(){
   const target=document.getElementById('cover')!
-  target.innerHTML=`<div class="poster"></div><div class="emberlight"></div><div class="lantern"></div>
-  <div class="specks">${Array.from({length:44},(_,i)=>`<i style="left:${(i*67%103)}%;top:${28+(i*47%79)}%;--dur:${4+i%6}s;--d:-${(i*2.7)%7}s;--s:${2+i%4}px"></i>`).join('')}</div>`
+  target.innerHTML='<div class="poster"></div>'
 }
 export function mainTools(changes=0){
   return `<div class="map-tools">${ib('guide',howTo(),'book','glass')+ib('journal',tr('Журнал партии','Game log')+(changes?' · '+changes:''),'scroll','glass '+(changes?'unread':''),21,`data-changes="${changes}"`)+ib('pause',tr('Меню','Menu'),'menu','glass')}</div>`
 }
-export function setupPanel(overwrite:boolean){
+export function setupPanel(overwrite:boolean,factionList=false){
   const cfg=setup
   const f=cfg.faction
+  const rivals=tr('Соперники','Rivals')
+  const skill=tr('Сложность','Difficulty')
+  const mode=tr('Режим','Mode')
+  const factions=tr('Фракции','Factions')
   const players=([2,3,4] as const).map(n=>choice(n===cfg.players,'p-'+n,`${n-1} ${n>2?tr('бота','bots'):tr('бот','bot')}`)).join('')
-  const diff=(['easy','normal','hard'] as const).map(d=>choice(cfg.difficulty===d,'diff-'+d,label(d))).join('')
+  const diff=(['easy','normal','hard'] as const).map(d=>choice(cfg.difficulty===d,'diff-'+d,label(d),'',`data-tip="${difficultyText(d)}" aria-description="${difficultyText(d)}"`)).join('')
+  const factionChoice=choice(!!f,'factions',(f?icon(f,18)+label(f):factions)+icon('expand',17),'faction-choice',
+    `aria-label="${f?factions+' · '+label(f):factions}" aria-expanded="${factionList}"${factionList?' aria-controls="faction-options"':''}`)
   const title=tr('Новая экспедиция','New expedition')
   return dialog(`${heading(title,'compass')}
    <div class="setup-body scrollable">
     ${goals()}
-    <div class="opponents"><div class="setting-row"><span class="opponent-label"><span class="face-list">${Array.from({length:cfg.players},(_,i)=>avatar(i)).join('')}</span>${tr('Соперники','Rivals')}</span><div class="segments">${players}</div></div>
-    <div class="setting-row"><span>${tr('Сложность','Difficulty')}</span><div class="segments">${diff}</div></div>
-    <small class="bot-approach">${difficultyText(cfg.difficulty)}</small></div>
-    <div class="setting-row mode"><span>${tr('Правила','Rules')}</span><div class="segments">${choice(!f,'classic',label('classic'))+choice(!!f,'factions',tr('Фракции','Factions'))}</div></div>
-    ${f?`<div class="setup-factions"><div class="segments four">${FACTIONS.map(a=>choice(f===a,'faction-'+a,icon(a,21)+label(a))).join('')}</div>
-    <div class="faction-description">
-     <p>${icon(f,18)}<span>${passive(f)}</span></p><p>${icon('spell',18)}<span><b>${tr('Раз за партию','Once per game')}</b> · ${spell(f)}</span></p></div></div>`:
-    `<small class="fine">${tr('Равные условия. Без заклинаний и бонуса лагеря в бою.','Equal start. No spells or camp bonus in combat.')}</small>`}
+    <div class="opponents">
+      <div class="setting-row"><span class="opponent-label">${rivals}<span class="face-list">${Array.from({length:cfg.players-1},(_,i)=>avatar(i+1)).join('')}</span></span><div class="segments" role="group" aria-label="${rivals}">${players}</div></div>
+      <div class="setting-row"><span>${skill}</span><div class="segments" role="group" aria-label="${skill}">${diff}</div></div>
+      <div class="setting-row mode"><span>${mode}</span><div class="segments" role="group" aria-label="${mode}">${choice(!f,'classic',label('classic'))+factionChoice}</div></div>
+    </div>
+    ${f?`<div class="setup-factions">
+     ${factionList?`<div class="segments four" role="group" id="faction-options" aria-label="${factions}">${FACTIONS.map(a=>choice(f===a,'faction-'+a,icon(a,19)+label(a),'',`aria-description="${escape(passive(a)+' '+spell(a))}"`)).join('')}</div>`:''}
+     <div class="faction-description"><p>${icon(f,18)}<span>${passive(f)}</span></p>
+      <p>${icon('spell',18)}<span><b>${tr('Раз за партию','Once per game')}</b> · ${spell(f)}</span></p>
+     </div></div>`:
+    `<small class="fine">${tr('Без заклинаний и бонуса лагеря в бою.','No spells or camp bonus in combat.')}</small>`}
     <details class="advanced" id="map-settings"><summary>${icon('place',19)}<span>${tr('Лагерь и карта','Camp and map')}</span><small>${label(cfg.side)} · ${coord(entry(cfg.side,cfg.offset))}</small>${icon('expand',18)}</summary>
     <div class="setting-row"><span>${tr('Берег','Shore')}</span><div class="segments">${[...SIDES].map(s=>choice(s===cfg.side,'side-'+s,label(s))).join('')}</div></div>
     <div class="positions">${Array.from({length:10},(_,i)=>choice(cfg.offset===i,'offset-'+i,coord(entry(cfg.side,i)))).join('')}</div>
@@ -76,12 +89,11 @@ export function settingsPanel(){
     ${volume('music',tr('Музыка','Music'),'music')+volume('sounds',tr('Эффекты','Effects'),'volume')+volume('ambience',tr('Шум моря','Waves'),'waves')}</div>
     <div class="setting-row"><span>${tr('Графика','Graphics')}</span><div class="segments">${(['auto','high','low'] as const).map((q,i)=>choice(prefs.quality===q,'q-'+q,[tr('Авто','Auto'),tr('Высокая','High'),tr('Лёгкая','Low')][i])).join('')}</div></div>
     <div class="setting-row"><span>${tr('Скорость ботов','Bot speed')}</span><div class="segments">${[1,2,4].map(n=>choice(prefs.speed===n,'speed-'+n,'×'+n)).join('')}</div></div>
-    ${toggle(tr('Быстрые броски','Quick rolls'),'quickRolls',prefs.quickRolls,tr('Автоматически, с короткой анимацией','Automatic, with shorter animations'))}
+    ${toggle(tr('Автоматические броски','Automatic rolls'),'quickRolls',prefs.quickRolls,tr('Короткая анимация','Shorter animation'))}
     ${toggle(tr('Анимации','Motion'),'motion',prefs.motion)}
     ${toggle(tr('Подсказки на поле','Board hints'),'tips',prefs.tips)}
-    ${toggle(tr('Спрашивать при досрочном конце хода','Confirm early end of turn'),'confirmEnd',prefs.confirmEnd)}
-    ${btn('load',tr('Загрузить сохранение','Import a save'),'load','low import-game')}
-   </div><div class="dialog-foot">${btn('close',tr('Готово','Done'),'check','gold')}</div>`,t,'settings')
+    ${toggle(tr('Подтверждать досрочный конец хода','Confirm early end of turn'),'confirmEnd',prefs.confirmEnd)}
+   </div><div class="dialog-foot">${btn('load',tr('Загрузить сохранение','Import a save'),'load','low import-game')}</div>`,t,'settings')
 }
 export function aboutPanel(){
   const t=tr('Об игре','About')
@@ -96,7 +108,7 @@ export function aboutPanel(){
 
 export function guide(tab:number,offerLesson=false) {
   const tabs=guideTabs()
-  return dialog(`${heading(tr('Дневник экспедиции','Field guide'),'book')}
+  return dialog(`${heading(tr('Правила','Field guide'),'book')}
    <nav class="guide-tabs">${tabs.map((name,i)=>choice(i===tab,'guide-'+i,name)).join('')}</nav>
    <div class="guide-scroll scrollable" tabindex="0">${offerLesson&&tab===0?`<div class="teach-link">${btn('learn',tr('Пройти обучение','Play tutorial'),'resume','gold')}<small>${tr('Три хода на острове. Ваше сохранение останется на месте.','Three turns on the island. Your current save is safe.')}</small></div>`:''}${guideBody(tab)}</div>`,tabs[tab],'guide')
 }
@@ -131,9 +143,9 @@ function guideBody(tab:number){
   if(tab===4)return note(tr('Дополнительный режим. У каждой фракции есть постоянное преимущество и одно бесплатное заклинание на партию. Уровень лагеря прибавляется к боевому броску против идола.','Optional mode. Each faction has a permanent trait and a free spell usable once per game. Add camp level to rolls against idols.'))+
     FACTIONS.map(f=>entry(gl(f),label(f),passive(f)+`<em>${spell(f)}</em>`)).join('')
   return help('click',tr('Выбор и шаг','Select and move'),tr('Щёлкните по своему исследователю, затем по соседней подсвеченной клетке. Наведите курсор на клетку для подсказки. Удерживайте палец или щёлкните правой кнопкой для осмотра.','Select your explorer, then a highlighted neighbour. Hover for a hint. Long press or right-click to inspect a tile.'))+
-    help('pan',tr('Камера','Camera'),tr('Перетаскивайте поле, вращайте колесо мыши или сводите два пальца для масштаба. Кнопка с прицелом вернёт общий вид.','Drag to pan. Zoom with the wheel or pinch with two fingers. The target button fits the whole board.'))+
+    help('pan',tr('Камера','Camera'),tr('Перетаскивайте поле. Меняйте масштаб колёсиком мыши или двумя пальцами. Нажмите 0 для общего вида.','Drag to pan. Zoom with the wheel or pinch with two fingers. Press 0 to see the whole board.'))+
     help('hand',tr('Клавиши','Keys'),tr('1–5 выбирают исследователя. Стрелки выбирают клетку, Shift + Enter открывает осмотр, Enter подтверждает шаг. Пробел завершает ход. Во время броска Enter и пробел управляют кубиками.','1–5 select an explorer. Use the arrow keys to aim, Shift + Enter to inspect and Enter to move. Space ends your turn. During rolls, Enter and Space control the dice.'))+
-    help('fast',tr('Быстрый доступ','Shortcuts'),tr('B — стройка, C — лагерь, F — заклинание, I — запасы, J — журнал, H — правила. V сворачивает панель, 0 возвращает общий вид. P ставит игру на паузу, Esc возвращает назад.','B builds, C opens camp, F opens your spell, I shows supplies, J opens the log and H the guide. V folds a panel. 0 resets the view, P pauses, Esc goes back.'))+
+    help('fast',tr('Быстрый доступ','Shortcuts'),tr('B — стройка, C — лагерь, F — заклинание, I — запасы, J — журнал, H — правила. V сворачивает панель, P ставит игру на паузу, Esc возвращает назад.','B builds, C opens camp, F opens your spell, I shows supplies, J opens the log and H the guide. V folds a panel, P pauses, Esc goes back.'))+
     help('save',tr('Сохранения','Saving'),tr('Партия сохраняется в этом браузере после каждого действия. В меню партии можно скачать отдельное сохранение. Загрузить его можно через настройки.','The game saves in this browser after each action. Download a separate save from the match menu and import it in Settings.'))
 }
 
