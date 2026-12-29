@@ -361,7 +361,7 @@ export class Pieces{
         const head=c.land.getObjectByName('Head')
         if(head){
           this.spirit?.dispose()
-          this.spirit=new ReleasedIdol(this.group,head,this.lib,tones[IDOL_TILES.indexOf(i)],now)
+          this.spirit=new ReleasedIdol(this.group,head,this.lib,tones[IDOL_TILES.indexOf(i)],now,game.players[0].idols)
           this.animatingUntil=Math.max(this.animatingUntil,now+1.1)
         }
       }

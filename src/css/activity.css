@@ -207,8 +207,6 @@
  #stage.situ .map-strip .pic{width:21px;height:21px}
  #stage.situ .map-strip .hud-plate{padding-inline:3px;gap:2px}
 }
-@container stockbar (max-width: 356px) {
-}
 @container stockbar (max-width: 322px) {
  #stage.situ .map-strip .dock-stock>span,#stage.situ .map-strip .dock-ap{padding:1px 0;font-size:15px}
  #stage.situ .map-strip .pic{width:18px;height:18px}
@@ -217,6 +215,7 @@
  #stage.situ .map-strip .map-counts button.dock-goal{display:none}
 }
 @container stockbar (max-width: 210px) {
+ #stage.situ .dock-stock [data-stock][data-change]:after{padding-inline:3px}
  #stage.situ .map-strip .dock-stock>span{border-width:0}
  #stage.situ .map-strip .map-counts{gap:1px;padding-inline:2px}
  #stage.situ .map-strip .dock-stock>span,#stage.situ .map-strip .dock-ap{font-size:14px}
@@ -224,6 +223,7 @@
  #stage.situ .map-strip .map-pause{width:34px;height:34px;min-height:34px}
 }
 @container stockbar (max-width: 138px) {
+ #stage.situ .dock-stock [data-stock][data-change]:after{display:none}
  #stage.situ .map-strip .map-counts{flex-direction:column;padding:4px 8px;align-items:stretch}
  #stage.situ .map-strip .dock-stock{flex-direction:column;align-items:stretch}
  #stage.situ .map-strip .dock-stock>span{justify-content:space-between;font-size:15px;gap:4px}

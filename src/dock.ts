@@ -79,7 +79,7 @@ export function attachDock(overlay:HTMLElement,g:Game,folded:boolean,view:string
     if(isPrint)watchPanel.observe(root)
   }
   const p=g.players[0],stock=p.resources
-  const score=`<span class="dock-xp">${picture('xp','pic',xpLabel())}${p.xp}<small>/20</small> ${picture('idol-2','idol-pic',label('idol'))}${p.idols}<small>/3</small></span>`
+  const score=`<span class="dock-xp">${picture('xp','pic',xpLabel())}${p.xp}<small>/20</small> ${picture('idol-2','idol-pic',label('idol'))}<span data-idols>${p.idols}</span><small>/3</small></span>`
   const before=RESOURCES.map(k=>`<span data-stock="${k}">${picture(k,'pic',label(k))}<b>${stock[k]}</b><small>/${cap(p)}</small></span>`).join('')
   const act=g.active===0&&g.winner===null?`<span class="dock-ap">${icon('bolt',16)}<b>${g.actions}</b><small>${apLabel()}</small></span>`:''
   const hideScores=view==='scoreboard'||staged
@@ -134,16 +134,15 @@ export function highlightForecast(g:Game,action:Action|null){
     const k=el.dataset.stock as Resource
     const n=after&&before?after.stock[k]-before.stock[k]:0
     const rate=after&&before?after.gross[k]-before.gross[k]:0
-    el.classList.toggle('preview-drop',(n||rate)<0)
-    el.classList.toggle('preview-take',(n||rate)>0)
-    // Keep what is in storage readable. Preview the change alongside the
-    // current value instead of silently turning the counter into a forecast.
-    const strong=el.querySelector('b')
-    if(strong){
-      const delta=n||rate
-      if(after&&delta)el.dataset.change=n?signed(n):tr('Добыча ','Rate ')+signed(rate)
-      else delete el.dataset.change
-    }
+    // The top strip is storage. The production rate is already shown on
+    // the building, site or explorer that changes it. Adding it to the price
+    // would imply an immediate deposit and obscure the cost on small screens.
+    const storage=el.closest('.dock-stock')
+    const delta=storage?n:n||rate
+    el.classList.toggle('preview-drop',delta<0)
+    el.classList.toggle('preview-take',delta>0)
+    if(storage&&n)el.dataset.change=signed(n)
+    else delete el.dataset.change
   }
   const drop=Math.max(0,after&&before?before.ap-after.ap:0)
   for(const [j,c] of root.querySelectorAll('.crystals i.on').entries())c.classList.toggle('cost',j>=g.actions-drop&&drop>0)

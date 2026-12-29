@@ -348,7 +348,10 @@ function renderOverlay(preserve=false){
     case 'import':html=confirmPanel(tr('Загрузить партию?','Load saved game?'),tr('Она заменит текущее сохранение.','This will replace your current save.')+' '+tr('Раунд','Round')+' '+incoming?.round+' · '+escape(incoming?.seed),tr('Загрузить','Load'),'loadNow','load');break
   }
   overlay.innerHTML=html
-  if(docked)attachDock(overlay,g(),folded,current,!!run)
+  if(docked){
+    attachDock(overlay,g(),folded,current,!!run)
+    if(surface instanceof Board)surface.holdIdolScore(overlay)
+  }
   const scrollbox=overlay.querySelector<HTMLElement>('.scrollable')
   if(scrollbox&&scrollbox.scrollHeight>scrollbox.clientHeight){
     scrollbox.tabIndex=0
@@ -839,7 +842,8 @@ function settleRoll(){
   const win=b.kind==='reward'||b.roll?.success
   if(b.before.active===0){
     const neutral=b.roll?.kind==='village'||b.roll?.kind==='altar'
-    sound.fx(win?'shine':neutral?'bag':'thud',win?.8:1)
+    if(b.kind==='idol'&&win&&surface instanceof Board&&prefs.motion&&!prefs.quickRolls)sound.fx('idol',.53)
+    else sound.fx(win?'shine':neutral?'bag':'thud',win?.8:1)
     const outcome=b.kind==='reward'?b.events.find(e=>e.type==='xp'):b.roll
     announce(outcome?eventText(outcome,b.after):'')
   }
@@ -1287,8 +1291,9 @@ async function boot(){
     if(document.hidden){holdCast();if(phase==='rolling'){disposeCast();disposeRival()}}
     else if(run||state()==='opening')renderOverlay(true)
   })
-  document.addEventListener('pointerover',e=>{
-    if(e.pointerType!=='mouse'||!(e.target instanceof Element))return
+  // A new panel under a resting pointer should not open a tip on its own.
+  document.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse'||e.buttons||!(e.target instanceof Element))return
     const target=e.target.closest<HTMLElement>('[data-tip]')
     if(target&&target.dataset.tip){
       const tip=target.dataset.tip
@@ -1301,21 +1306,35 @@ async function boot(){
     if(target&&!(e.relatedTarget instanceof Node&&target.contains(e.relatedTarget)))hideTip()
   })
   document.addEventListener('focusin',()=>hideTip())
-  function preview(e:Event,exit:boolean){
+  // A stationary pointer can fire enter/leave when a panel scrolls under it.
+  // Change a keyboard preview only on a real move or a new focus target.
+  let previewOwner:HTMLElement|null=null
+  let viaFocus=false
+  function preview(e:Event){
     if(!game||!(e.target instanceof Element)||run||busy)return
+    const pointer=e instanceof PointerEvent
+    if(pointer&&e.pointerType!=='mouse')return
     const button=e.target.closest<HTMLElement>('button[data-act]')
-    if(!button||button.hasAttribute('disabled')||e instanceof PointerEvent&&e.pointerType!=='mouse')return
-    if(e instanceof MouseEvent&&e.relatedTarget instanceof Node&&button.contains(e.relatedTarget))return
-    const [cmd,key]=button.dataset.act!.split('-')
-    if(!['apply','choose','unit','site','locate','risk'].includes(cmd))return
+    const exit=e.type.endsWith('out')
+    if(exit&&(!button||button!==previewOwner||pointer&&(viaFocus||e.relatedTarget instanceof Node&&button.contains(e.relatedTarget))))return
+    const [cmd,key]=(button?.dataset.act||'').split('-')
+    const eligible=!exit&&button&&!button.hasAttribute('disabled')&&['apply','choose','unit','site','locate','risk'].includes(cmd)
+    const next=eligible?button:null
+    if(next)viaFocus=!pointer
+    if(next===previewOwner)return
+    const wasVisible=previewOwner?.isConnected
+    previewOwner=next
+    if(!next){
+      if(wasVisible){highlighted=null;highlightForecast(game,null);setSelection()}
+      return
+    }
     const option=cmd==='apply'||cmd==='choose'?choices()[Number(key)]:cmd==='risk'?moveAction(Number(key)):null
-    if(exit){highlighted=null;highlightForecast(game,null);setSelection();return}
-    let id=cmd==='unit'?Number(key):option&&'unit' in option?option.unit:0
+    const id=cmd==='unit'?Number(key):option&&'unit' in option?option.unit:0
     highlighted=cmd==='site'||cmd==='locate'||cmd==='risk'?Number(key):id?game.players[0].units.find(u=>u.id===id)?.pos??null:option&&'tile' in option?option.tile:null
-    if(option)highlightForecast(game,option)
-    if(highlighted!==null)setSelection()
+    highlightForecast(game,option||null)
+    setSelection()
   }
-  for(const event of ['pointerover','pointerout','focusin','focusout'])root.addEventListener(event,e=>preview(e,event.endsWith('out')))
+  for(const event of ['pointermove','pointerout','focusin','focusout'])root.addEventListener(event,preview)
   document.addEventListener('scroll',hideTip,true)
   window.addEventListener('resize',hideTip)
   renderScreen()

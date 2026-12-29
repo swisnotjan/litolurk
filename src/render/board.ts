@@ -68,6 +68,7 @@ export class Board implements Surface{
   static context(){
     return document.createElement('canvas').getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance',stencil:false})
   }
+  holdIdolScore(root:HTMLElement){this.pieces.spirit?.holdScore(root)}
   constructor(readonly node:HTMLElement,readonly library:Library,private game:Game,readonly cb:BoardActions,context:WebGL2RenderingContext){
     this.renderer=new T.WebGLRenderer({canvas:context.canvas as HTMLCanvasElement,context,alpha:false,antialias:true,powerPreference:'high-performance',stencil:false})
     this.renderer.outputColorSpace=T.SRGBColorSpace
@@ -268,6 +269,13 @@ export class Board implements Surface{
       const edge=byId('edges')
       edge.style.setProperty('--focus-x',Math.round(target.x)+'px')
       edge.style.setProperty('--focus-y',Math.round(target.y-13)+'px')
+      const spirit=this.pieces.spirit
+      edge.classList.toggle('releasing',!!spirit)
+      if(spirit){
+        const {x,y,z}=spirit.position,mask=this.project(x,y,z)
+        edge.style.setProperty('--mask-x',Math.round(mask.x)+'px')
+        edge.style.setProperty('--mask-y',Math.round(mask.y)+'px')
+      }
     }
     for(const m of this.markers){
       const arrow=m.el.classList.contains('pointer-pin')
@@ -476,6 +484,7 @@ export class Board implements Surface{
     lift:this.pieces.spirit?.position.y??0,lids:this.pieces.cells.filter(c=>c.lid).length}}
   destroy(){
     this.suspend(true);this.abort.abort();this.obs.disconnect()
+    byId('edges').classList.remove('releasing')
     this.island.dispose();this.pieces.dispose();this.sun.shadow.dispose()
     this.renderer.dispose()
     if(!this.renderer.getContext().isContextLost())this.renderer.forceContextLoss()

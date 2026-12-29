@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {prefs} from '../state'
+import {sound} from '../sound'
 import type {Library} from './library'
 
 const smooth=(t:number)=>T.MathUtils.smoothstep(t,0,1)
@@ -15,7 +16,8 @@ export class ReleasedIdol{
   private readonly wisps:T.Sprite[]=[]
   private readonly start:number
   private readonly span=1.07
-  constructor(parent:T.Group,head:T.Object3D,lib:Library,tint:string,now:number){
+  private counter?:HTMLElement
+  constructor(parent:T.Group,head:T.Object3D,lib:Library,tint:string,now:number,private amount:number){
     this.start=now
     head.getWorldPosition(this.from)
     parent.worldToLocal(this.from)
@@ -27,6 +29,16 @@ export class ReleasedIdol{
     for(let i=0;i<5;i++){
       const soft=i%2===0
       this.wisps.push(lib.sprite(parent,soft?'soft':'star',soft?tint:'#fff7b2',soft?.81:.27,0,0,0,0))
+    }
+  }
+  // Bind synchronously when a new tray is mounted. A frame should never
+  // show the updated score and then jump back to its previous value.
+  holdScore(root:HTMLElement){
+    if(!prefs.motion||prefs.quickRolls)return
+    const count=root.querySelector<HTMLElement>('.map-strip [data-idols]')
+    if(count&&count.textContent===String(this.amount)){
+      this.counter=count
+      count.textContent=String(this.amount-1)
     }
   }
   /** Intersect the counter with the view plane through the idol every frame.
@@ -67,13 +79,20 @@ export class ReleasedIdol{
     this.rays.material.opacity=Math.sin(t*Math.PI)**2
     this.rays.material.rotation=t*3.4
     if(t<1)return true
+    this.finishCount()
+    if(visible)sound.fx('shine',.86)
     if(visible)goal?.animate([
       {transform:'scale(1)'},{transform:'scale(1.48)',filter:'brightness(1.7)',offset:.28},{transform:'scale(1)'}
     ],{duration:420,easing:'ease-out'})
     return false
   }
   get position(){return this.body.position}
+  private finishCount(){
+    if(this.counter?.isConnected)this.counter.textContent=String(this.amount)
+    this.counter=undefined
+  }
   dispose(){
+    this.finishCount()
     this.light.material.dispose()
     this.rays.material.dispose()
     for(const s of this.wisps){s.removeFromParent();s.material.dispose()}
