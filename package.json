@@ -1,0 +1,27 @@
+{
+  "name": "litolurk",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node tools/standalone.mjs && node tools/bundle-web.mjs",
+    "test": "tsx --test tests/sim/*.test.ts",
+    "check": "tsc --noEmit",
+    "pages": "npm run build && node tools/pages.mjs"
+  },
+  "dependencies": {
+    "lucide": "^0.555.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.180.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}

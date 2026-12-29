@@ -1,0 +1,13 @@
+/* Keep all chapters reachable at a glance, including on narrow, short screens. */
+.guide .panel{container:guidebody / inline-size}
+@container guidebody (max-width:640px){
+  .guide-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;overflow:visible;touch-action:manipulation}
+  .guide-tabs .choice{font-size:clamp(13px,4.6cqw,16px);min-width:0;min-height:33px;padding:5px 2px;white-space:nowrap;line-height:1.04}
+  @media(max-height:460px){
+    .guide-tabs .choice{min-height:28px;padding-block:3px}
+  }
+}
+.branch.misses{opacity:.76}
+.mentored .hud .crew .verbs button:disabled,.mentored .hud .end-cluster .end:disabled{
+  opacity:1;background:#0d2b37ed;color:#9eb9ba;border-color:#41606a;box-shadow:none
+}

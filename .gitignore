@@ -1,0 +1,6 @@
+node_modules/
+dist/
+qa/
+Litolurk-web.zip
+Litolurk.html
+.DS_Store

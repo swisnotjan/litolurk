@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#082433">
+  <title>Литолурк</title>
+  <style>body{margin:0;background:#082433}#warmup{background:#082433;position:fixed;inset:0;display:grid;place-items:center;z-index:200;pointer-events:none;transition:opacity .4s}#warmup:after{content:"";width:28px;height:28px;border:3px solid #ffc96e55;border-top-color:#ffc96e;transform:rotate(45deg);border-radius:8px;animation:rotate 1s linear infinite}@keyframes rotate{to{transform:rotate(405deg)}}</style>
+</head>
+<body>
+  <div id="warmup" role="progressbar"></div>
+  <main id="stage">
+    <div id="cover" aria-hidden="true"></div>
+    <div id="scene"></div>
+    <div id="edges" aria-hidden="true"></div>
+    <div id="marks" aria-hidden="true"></div>
+    <div id="map-zone" aria-hidden="true"></div>
+    <div id="signals" aria-hidden="true"></div>
+    <div id="screen"></div>
+    <div id="transfers" aria-hidden="true"></div>
+    <div id="notices" role="status" aria-live="polite"></div>
+    <div id="hint" role="tooltip" hidden></div>
+    <div id="modal"></div>
+    <div id="announcement" class="sr" aria-live="polite"></div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body></html>

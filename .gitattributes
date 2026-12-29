@@ -1,0 +1,7 @@
+* -text
+*.ts text eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+*.css text eol=lf
+docs/** -text
+public/** -text

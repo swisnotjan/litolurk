@@ -1,0 +1,94 @@
+.match .veil.finish{
+  background:#041b2e var(--finish-art) center center/cover no-repeat;
+  backdrop-filter:none;
+  grid-template-columns: minmax(0,1fr);
+  justify-items:start;
+  padding: clamp(14px,4vh,58px) clamp(28px,6.8vw,180px);
+  animation:fade .68s var(--ease) both
+}
+.finish .panel{
+  border-color:#bbe4d657;
+  max-height: min(91dvh,840px);
+  width: min(498px,49vw);
+  background:linear-gradient(125deg,#11384bef,#072236e8);
+  box-shadow:inset 0 0 0 6px #bde0dc06,0 16px 70px #030e2452;
+  animation:rise .52s .17s var(--ease) both
+}
+.finish .end-cap span{animation:appear .51s .43s var(--ease) backwards}
+.final-roll{display:flex;align-items:center;justify-content:center;gap:9px;margin:12px auto 0;color:var(--pale);font-size:17px}
+.final-roll .die{width:26px;height:26px}
+.final-roll>span:last-child{color:#acf9c7}
+.finish .end-controls{margin-top:22px;gap:8px}
+.finish .end-controls .btn{font-size:18px;padding:10px 13px;gap:8px}
+.finish .results-list>div:has(svg.lucide-crown),.finish:not(:has([data-act=spectate])) .results-list>div:first-child{box-shadow:inset 0 0 0 1px #ffc66462;background:linear-gradient(95deg,#efaa3d1c,#243e46)}
+.finish .review-board{margin:11px 0 -12px}
+.hud.reviewing .crew{display:none}
+@media(min-aspect-ratio:2/1){
+ .match .veil.finish{background-position:center 38%}
+}
+@media(max-width:970px){
+ .match .veil.finish{padding:10px 3.8vw;background-position:60% 50%}
+ .finish .panel{width:min(450px,52vw);padding:17px}
+ .finish :is(.end-controls) .btn{font-size:16px;min-height:44px;padding:8px}
+ .finish .results-list .scoreline{gap:4px}
+ .results-list .units-count{margin-left:3px}
+ .results-list>div{gap:6px;padding:7px 8px}
+}
+@media(max-height:700px){
+ .finish .end-cap{display:none}
+ .finish .panel{padding-block:20px}
+ .finish .review-board{margin-top:6px}
+ .finish .results-list{margin-top:12px}
+ .finish .end-controls{margin-top:14px}
+ .finish h2{font-size:32px}
+}
+@media(max-height:540px){
+ .final-roll{margin:5px auto;gap:6px;font-size:14px}
+ .final-roll .die{width:20px;height:20px}
+ .match .veil.finish{padding:9px 14px}
+ .finish .panel{width:min(56vw,450px);padding:14px;max-height:94dvh}
+ .finish h2{font-size:25px;margin-bottom:4px}
+ .finish .results-list{margin:9px 0;gap:4px}
+ .finish .results-list>div{padding:4px 8px;border-radius:12px}
+ .finish .results-list .scoreline img{height:18px;width:18px;margin:0}
+ .finish .results-list .scoreline small{font-size:12px}
+ .finish .results-list .avatar{width:30px;height:30px;padding:2px}
+ .finish .review-board{margin:3px 0 -4px;font-size:15px;min-height:32px}
+ .finish .end-reason,.finish .results-list b,.finish .fine{font-size:15px}
+ .finish .end-controls .btn{font-size:15px;padding:8px 11px;min-height:36px;border-radius:12px}
+ .finish .end-controls svg{display:none}
+}
+@media(max-aspect-ratio:1/1),(max-width:480px){
+ .match .veil.finish{
+   background:linear-gradient(0deg,#051d31 0%,#051d31 25%,#051d3100 75%) center/cover no-repeat,var(--finish-art) 78% top/auto 65dvh no-repeat,#051d31;
+   justify-items:center;align-items:end;padding:14px 10px max(16px,5vh)
+ }
+ .finish .panel{width:min(94vw,460px);max-height:82dvh;padding:19px 14px}
+ .finish .end-cap{display:none}
+ .finish .end-controls{gap:8px;margin-top:12px}
+ .finish .end-controls .btn{min-height:39px;font-size:16px;padding:8px 12px}
+ .finish .end-controls svg{display:none}
+ .finish h2{font-size:31px}
+ .finish .review-board{margin:5px 0 -8px;min-height:36px;font-size:16px}
+ .finish .results-list .avatar{width:35px;height:35px}
+ .finish .results-list>div{gap:5px;padding:6px 8px}
+}
+@media(max-width:365px){
+ .final-roll{margin-top:8px;gap:6px;font-size:14px}
+ .final-roll .die{width:21px;height:21px}
+ .finish .results-list>div{gap:4px;padding:5px 6px}
+ .finish .results-list .avatar{width:29px;height:29px}
+ .finish .end-controls{gap:6px}
+ .finish .end-controls .btn{font-size:15px;padding:8px}
+}
+@media(max-height:380px) and (min-aspect-ratio:3/2){
+ .match .veil.finish{padding:5px 11px}
+ .finish .panel{padding:10px 12px 8px;max-height:96dvh}
+ .finish .results-list{margin:5px 0;gap:3px}
+ .finish .results-list>div{padding-block:3px}
+ .finish .results-list .avatar{width:26px;height:26px}
+ .finish .review-board{min-height:26px;padding-block:4px;margin:3px 0 0}
+ .finish .end-controls{margin-top:7px;gap:6px}
+ .finish .end-controls .btn{font-size:14px;padding:7px 10px;min-height:33px}
+}
+

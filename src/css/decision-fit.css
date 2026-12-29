@@ -1,0 +1,304 @@
+/* Put the price next to the outcome. Keep controls comfortably spaced even
+   when a keyboard, a docked device window or a rotated phone cuts the height. */
+.scrollable:focus-visible{outline:2px solid #ffd885;outline-offset:-3px;border-radius:12px}
+.dock .camp-op.deal .contract{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px}
+.dock .camp-op.deal .camp-reward{grid-row:2;grid-column:1/-1;column-gap:5px}
+.dock .camp-reward svg{margin-left:5px}
+.dock .camp-reward svg:first-child{margin-left:0}
+.dock .camp-op.deal .camp-cost{grid-area:1/2;white-space:nowrap;margin:0;justify-content:flex-end}
+.dock .camp-op.deal .contract>small{grid-column:1/-1;margin:0}
+.dock .camp-op .any{display:flex;align-items:center;gap:3px}
+.dock .camp-op .any.lack{color:#ffb08d}
+.dock .camp-strip>span:last-child{padding-left:12px;border-left:1px solid #91c2be57}
+.dock .camp-strip .ap-cost{color:var(--gold);gap:3px;white-space:nowrap}
+#stage .dock.camp .camp-strip{gap:7px 10px;justify-content:space-between}
+#stage .dock.camp .camp-strip>span{gap:5px}
+#stage .dock .buy-in .res,#stage .dock .buy-in .res-inline{line-height:1}
+.branch .gift-options{gap:7px;line-height:1}
+.branch .gift-options small{font-size:14px;color:#afd3da}
+.branch .gift-options .res{gap:2px;white-space:nowrap;line-height:1}
+.risk-yield,.risk-yield>span{display:flex;align-items:center;gap:4px;line-height:1}
+.risk-yield{flex-wrap:wrap;gap:3px 10px}
+.risk-yield .rate-change{font-size:inherit;gap:2px}
+.risk-yield .rate-change img{width:17px;height:17px}
+@container (max-width:380px){
+ .trial .branch .gift-options{gap:4px}
+ .trial .branch .gift-options small{font-size:13px}
+ .trial .branch .gift-options .res{font-size:15px;gap:1px}
+ .trial .branch .gift-options .res-pic{width:20px;height:20px}
+ .risk-yield{gap:2px 6px}
+ .risk-yield>span{gap:2px}
+}
+@container (max-width:310px){
+ .trial .branch .gift-options{gap:3px}
+ .trial .branch .gift-options .res{font-size:14px;gap:0}
+ .trial .branch .gift-options .res-pic{width:18px;height:18px}
+}
+@media(min-height:650px) and (max-width:1100px),(max-width:1280px),(max-height:700px){
+ .dock .camp-op.deal .camp-glyph{display:none}
+ .dock .camp-op.deal{grid-template-columns:minmax(0,1fr) auto}
+ .dock .camp-op.deal .camp-cost .res{font-size:15px;gap:0}
+ .dock .camp-op.deal .camp-cost .res-inline{gap:4px}
+ .dock .camp-op.deal .camp-cost .res-pic{width:21px;height:21px}
+ .dock .camp-op.deal .contract>small{grid-column:2;grid-row:2;align-self:center;justify-self:end;text-align:right;font-size:14px;max-width:105px}
+ .dock .camp-op.deal .contract{grid-template-columns:auto auto;column-gap:4px}
+ .dock .camp-op.deal .camp-reward{grid-column:1;column-gap:3px;font-size:14px}
+ .dock .camp-reward svg{margin-left:2px}
+ .dock .camp-op.deal .contract b{font-size:16px}
+ .dock .camp-op.deal .camp-cost{font-size:15px}
+}
+@media(max-aspect-ratio:1/1){
+ #stage.situ:not(.folded) #map-zone{bottom:calc(var(--occupied,var(--sheet)) + 9px)}
+ #stage.situ:is([data-view="camp"],[data-view="build"],[data-view="free"],[data-view="research"],[data-view="encounter"]){--sheet:min(66dvh,540px)}
+ #stage.situ[data-view="risk"]:has(.leaving){--sheet:min(69dvh,564px)}
+ #stage.situ[data-view="research"]{--sheet:min(67dvh,492px)}
+ #stage .dock .shore{padding-block:11px 14px;gap:9px}
+ #stage .dock .camp-strip{margin:0}
+ #stage .dock.research .spending>div{padding-block:7px}
+}
+@media(max-height:740px) and (max-aspect-ratio:1),(max-height:470px){
+ #stage .dock:is(.construction,.camp,.research,.encounter,.risk,.roll-scene) .panel .dock-bar{padding:5px 8px 5px 11px;gap:7px;min-height:42px}
+ #stage .dock .dock-bar .site-icon img,#stage .dock .dock-bar .gem{width:32px;height:32px}
+ #stage .dock .panel .dock-bar .ib{width:34px;height:34px;min-height:34px}
+ #stage .dock .dock-bar small{font-size:13px;margin:0;line-height:1.04}
+ #stage .dock .dock-bar h2{font-size:18px}
+ #stage .dock:is(.construction,.camp,.research,.encounter) .shore{padding:8px 10px 10px;gap:7px}
+ #stage .dock.research .foot-actions{padding:7px 10px 11px}
+ #stage .dock.research .foot-actions .btn{min-height:38px;line-height:1.05;font-size:16px;padding:7px 9px}
+ .dock .build-list{gap:6px}
+ .dock .build-list .build-opt.design,.dock .camp-op.deal{padding:7px 9px;gap:6px;border-radius:13px}
+ .dock .build-list .contract,.dock .build-list .ask-price{gap:2px}
+ .dock .build-list .building-emblem{width:33px;height:33px}
+ .dock .design .contract>b{font-size:16px;line-height:1.03}
+ .dock .design .contract>span{font-size:14px}
+ .dock .build-list .build-opt.design .res-pic,.dock .build-list .build-opt.design .pic{width:19px;height:19px}
+ .dock .design .res,.dock .design .contract .res{font-size:15px;gap:1px}
+ .dock .design .ask-price small{font-size:13px;line-height:1.06}
+ .dock .sites .choice{font-size:15px;min-height:32px;padding:4px 8px 4px 5px}
+ .dock .sites .choice img{width:23px;height:23px}
+ .dock .site-desc{min-height:18px;font-size:15px}
+ .dock .site-desc .ap-cost{font-size:14px}
+ .dock .spending{padding:0;gap:6px}
+ #stage .dock.research .spending>div{padding:5px 7px}
+ .dock.research .spend-total{font-size:17px}
+ .spend-total .pic{width:23px;height:23px}
+ .dock.research .fine,.dock.construction .fine{font-size:14px;line-height:1.16}
+ #stage .dock .camp-strip{font-size:15px}
+ #stage .dock.camp .camp-strip>span{gap:3px}
+ #stage .dock .camp-strip>span:last-child{padding-left:8px}
+ .dock .camp-op.deal .contract{row-gap:5px}
+ .dock .camp-op.deal .camp-reward{line-height:1.1}
+ .dock .camp-op.deal .contract>small{line-height:1.1}
+ .dock .camp-op.deal .camp-reward .pic{width:19px;height:19px}
+ .dock .camp-op.deal .camp-reward svg{width:15px}
+ .dock .queued-fight{padding:5px;font-size:15px;gap:5px}
+ .dock .queued-fight .res-pic{width:20px;height:20px}
+ .dock .offer-prompt{margin-top:0;font-size:16px}
+ .dock .event-options{gap:6px}
+ #stage .dock .event-options.before-battle .effect-option{padding:6px 10px;gap:2px 6px}
+ #stage .dock .event-options .next-battle{font-size:14px}
+ .dock .event-options .option-title img{width:24px;height:24px}
+ #stage .event-options .after-cost b{font-size:16px}
+}
+@media(max-height:620px) and (max-aspect-ratio:1),(max-height:369px){
+ #stage.situ:is([data-view="build"],[data-view="free"],[data-view="camp"],[data-view="research"],[data-view="encounter"]){--sheet:min(71dvh,415px)}
+ #stage .dock:is(.construction,.camp,.research,.encounter) .shore{gap:5px;padding:6px 8px 8px}
+ #stage .dock .panel .dock-bar{min-height:40px;padding-block:4px}
+ #stage .dock:is(.risk,.roll-scene) .dock-bar h2{font-size:17px}
+ #stage .dock:is(.risk,.roll-scene) .dock-bar small{font-size:12px;line-height:1.06}
+ .dock .build-list .build-opt.design,.dock .camp-op.deal{padding:5px 7px;gap:4px}
+ .dock .build-list{gap:5px}
+ .dock .camp-op.deal .contract{row-gap:3px}
+ .dock .camp-op.deal .camp-cost .res-inline{gap:3px}
+ #stage .dock.camp .camp-strip{font-size:14px;gap:5px}
+ .dock .spending{gap:5px}
+ #stage .dock.research .spending>div{padding-block:3px}
+ .dock .event-options{gap:4px}
+ .dock .spending>div span,.dock .spending>div small{line-height:1.06}
+ #stage .dock.research .foot-actions{padding-block:5px 9px}
+ #stage .dock.research .foot-actions .btn{min-width:0;font-size:15px}
+}
+@media(max-height:422px),(max-aspect-ratio:1) and (max-height:622px){
+ #stage .dock.risk.leaving .trial.idol,#stage .roll-scene .trial.idol,#stage .risk .trial.idol{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 6px}
+ #stage .trial.idol>.trial-target{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:0 2px}
+ #stage .trial.idol>.trial-target i{display:none}
+ #stage .trial.idol>.trial-target span{font-size:14px}
+ #stage .trial.idol>.trial-target b{font-size:19px}
+ #stage .trial.idol>.trial-target strong{font-size:16px}
+ .trial.idol .bonus-strip,.trial.idol .paths,.trial.idol .rolled-sum{grid-column:1/-1}
+ .trial.idol .paths{gap:4px}
+ .trial.idol .bonus-strip{gap:3px 7px;line-height:1}
+ .trial.idol .bonus-strip span{gap:2px;font-size:13px}
+ .trial.idol .bonus-strip svg{width:12px}
+ .trial.idol .rolled-sum{gap:3px 6px}
+ .trial.idol .rolled-sum b{font-size:17px}
+ .trial.idol .rolled-sum span{font-size:13px}
+ #stage .dock.risk.leaving .leave-warning{padding:5px 7px;gap:5px}
+ #stage .dock.risk.leaving .leave-warning b{font-size:14px}
+ #stage .dock.risk.leaving .leave-warning p{margin:1px 0 0;font-size:13px;line-height:1.08}
+ .dock.risk .fatal{display:grid;grid-template-columns:auto 1fr;gap:4px 6px;padding-block:4px;text-align:left}
+ .dock.risk .fatal b,.dock.risk .fatal>svg{justify-self:center}
+ .dock.risk .fatal>svg{width:20px;height:20px}
+ .dock.risk .fatal>span,.dock.risk .fatal>p{grid-column:1/-1;text-align:center}
+ .dock.risk .fatal p{font-size:14px;line-height:1.15}
+ .dock.risk .fatal b{font-size:17px}
+}
+@media(max-height:365px) and (min-aspect-ratio:1){
+ #stage.situ{--gap:5px}
+ #stage .dock:is(.risk,.roll-scene,.camp,.construction,.encounter) .panel .dock-bar{padding:4px 7px;gap:6px}
+ #stage .dock-bar .site-icon img,#stage .dock-bar .gem{width:27px;height:27px}
+ #stage .dock .panel .dock-bar .ib{width:32px;height:32px;min-height:32px}
+ #stage .dock .panel .dock-bar h2{font-size:16px}
+ #stage .dock .panel .dock-bar small{font-size:12px}
+ #stage .dock .camp-op.deal .contract{row-gap:2px}
+ #stage .dock .camp-op.deal .contract>small{max-width:86px;font-size:13px}
+ #stage .dock .camp-op.deal .contract>b{font-size:15px}
+ #stage .dock .camp-op.deal .contract>.camp-reward{font-size:13px}
+ #stage .dock .camp-op.deal .camp-cost .res-pic{width:18px;height:18px}
+ #stage .dock.camp .camp-strip{gap:3px}
+ #stage .dock.camp .camp-strip>span{gap:2px}
+ #stage .dock.camp .camp-strip svg{width:14px}
+ #stage .dock.camp .camp-strip>span:last-child{padding-left:4px}
+ .dock .sites{gap:4px}
+ .dock .sites .choice{min-height:29px;font-size:13px;gap:4px}
+ .dock .sites .choice img{width:19px;height:19px}
+ .dock .site-desc,.dock .site-desc .ap-cost{font-size:14px}
+ .dock .build-list{gap:4px}
+ .dock .build-list .build-opt.design{padding:4px 6px}
+ .dock .design .contract b{font-size:15px}
+ .dock .design .ask-price small{max-width:90px;font-size:12px}
+ .dock .design .contract>span{font-size:13px;gap:2px}
+ .dock .build-list .build-opt.design .res-pic,.dock .build-list .build-opt.design .pic{width:17px;height:17px}
+ .dock .build-list .build-opt.design .res{font-size:14px}
+ .dock .design .contract .res{font-size:14px}
+ .dock .design .res-inline{gap:4px}
+ #stage .dock.research .spending>div{padding-block:3px}
+ #stage .dock.research .spend-total{font-size:16px}
+ #stage .dock:is(.risk,.roll-scene) .shore{padding:4px 8px 6px}
+ #stage .dock .trial.idol .rolled-sum{gap:3px 5px}
+ #stage .dock .trial.idol .rolled-sum span{font-size:13px}
+}
+.map-cells{container-type:size}
+@container(max-width:325px){
+ .map-cells .flat-tile{overflow:hidden;gap:.12cqw;line-height:1}
+ .flat-tile .ft-building,.flat-tile .flat-guy{aspect-ratio:1;min-width:0;line-height:1;border-width:1px;font-size:2.6cqw}
+ .flat-tile .ft-building svg{width:2.8cqw;height:2.8cqw}
+}
+@container(max-width:219px){
+ .flat-tile .flat-guy{font-size:0;width:42%;min-height:0;border-width:.4px}
+ .flat-tile .ft-building{border-width:.4px}
+}
+
+/* A timed move also incurs decay before payment. Only its preview is
+   compressed. The subsequent throw always keeps both of the dice. */
+#stage .dock.research .spending>div>span{display:block;min-width:0}
+#stage .dock.research .spending>div small{display:block;font-size:14px}
+@media(min-height:370px) and (max-height:420px) and (min-aspect-ratio:1){
+ #stage .dock.construction .build-list{gap:4px}
+ #stage .dock.construction .build-opt.design{padding-block:6px}
+}
+@media(max-height:650px) and (min-aspect-ratio:1){
+ #stage .risk.leaving .trial.idol{gap:5px;--die-size:75px}
+ #stage .risk.leaving .tray{min-height:calc(var(--die-size) + 10px)}
+ #stage .risk.leaving .bonus-strip{min-height:20px}
+ #stage .risk.leaving .shore{gap:6px;padding-block:9px}
+}
+@media(max-height:515px) and (min-aspect-ratio:1){
+ #stage .risk.leaving .trial.idol{--die-size:55px}
+}
+@media(max-height:425px) and (min-aspect-ratio:1),(max-height:500px){
+ #stage .risk.leaving .trial.idol{--die-size:42px}
+ #stage .risk.leaving .shore{gap:4px;padding-block:4px 6px}
+ #stage .risk.leaving .trial.idol>.trial-target{padding:0}
+ #stage .risk.leaving .trial.idol .bonus-strip{min-height:16px}
+ #stage .risk.leaving .leave-warning{padding:4px 6px}
+ #stage .dock .queued-fight{gap:3px;padding:4px 2px;font-size:14px;line-height:1.04}
+ #stage .dock .queued-fight .res-inline{gap:4px}
+ #stage .dock .queued-fight .res{gap:1px;font-size:15px}
+ #stage .dock .queued-fight .res-pic{width:18px;height:18px}
+}
+@media(max-height:345px){
+ #stage .dock.risk.leaving .trial.idol{gap:3px;grid-template-columns:1fr}
+ #stage .dock.risk.leaving .trial .tray{display:none}
+ #stage .dock.risk.leaving .trial.idol .trial-target{display:flex;flex-direction:row;gap:6px;justify-content:space-between;margin-inline:3px;line-height:1}
+ #stage .dock.risk.leaving .trial-target i{display:block}
+ #stage .dock.risk.leaving .trial-target b{font-size:17px}
+ #stage .dock.risk.leaving .trial.idol .bonus-strip{gap:3px}
+ #stage .dock.risk.leaving .bonus-strip span{font-size:12px}
+ #stage .dock.risk.leaving .leave-warning{padding:4px 6px;gap:6px}
+ #stage .dock.risk.leaving .leave-warning .pic{width:20px;height:20px}
+ #stage .dock.risk.leaving .leave-warning b{line-height:1.05}
+ #stage .dock.risk.leaving .trial.idol .branch{padding-block:3px;line-height:1}
+ #stage .dock.risk.leaving .buy-in{padding-block:2px}
+ #stage .dock.research .spending>div>span{font-size:14px;line-height:1.1}
+ #stage .dock.research .spending>div>span>small{font-size:13px}
+}
+
+@media(max-width:359px) and (max-aspect-ratio:1){
+ #stage.home .home-stack{bottom:max(58px,6.5%)}
+}
+@media(min-aspect-ratio:1) and (max-height:520px){
+ #stage .risk.unfunded .fatal{gap:6px;padding:4px}
+ #stage .risk.unfunded .fatal b{font-size:18px}
+ #stage .risk.unfunded .fatal>svg{width:24px;height:24px}
+ #stage .risk.unfunded .fatal p{font-size:15px;line-height:1.15}
+ #stage .risk.unfunded .fatal .res-pic{width:21px;height:21px}
+ #stage .risk.unfunded .fatal>span{font-size:15px}
+}
+@media(max-width:670px) and (min-aspect-ratio:1){
+ #stage .dock .foot-actions .soft{min-width:0;padding-inline:9px}
+ #stage .dock.risk .foot-actions .soft svg{display:none}
+ #stage .dock.risk .foot-actions .warn{padding-inline:6px;gap:4px;font-size:15px}
+}
+
+/* A narrow side panel uses the same content density as a phone, even in a
+   tall split window. Measuring the panel keeps its rules independent of HUD. */
+#stage .dock .panel{container:decision / inline-size}
+#stage .dock.research .spending span{display:block;min-width:0}
+#stage .dock.research .spending small{display:block}
+#stage .dock.research .fixed-price b{width:24px;color:var(--pale);font-size:20px;text-align:center}
+#stage .dock.research .fixed-price strong{color:#ffcca8}
+#stage .dock .spending>div>*:not(span){flex:none}
+@container decision (max-width:302px){
+ #stage .dock .panel .dock-bar{gap:5px;padding-inline:9px 5px}
+ #stage .dock .panel .dock-bar h2{font-size:17px}
+ #stage .dock .panel .dock-bar .ib{width:32px}
+ #stage .dock:is(.construction,.research) .shore{padding:8px 9px 10px;gap:6px}
+ #stage .dock .sites .choice{padding:4px 7px;gap:3px;min-height:31px}
+ #stage .dock .sites .choice img{width:20px;height:20px}
+ #stage .dock .build-list{gap:5px}
+ #stage .dock .build-list .building-emblem{display:none}
+ #stage .dock .build-list .build-opt.design{grid-template-columns:minmax(0,1fr) auto auto;padding:6px;gap:4px}
+ #stage .dock .build-opt .contract b{font-size:16px;gap:3px}
+ #stage .dock .build-opt .contract>span{font-size:14px;gap:3px}
+ #stage .dock .design .ask-price small{font-size:13px;max-width:88px}
+ #stage .dock .design .res-inline{gap:4px}
+ #stage .dock .design .res{gap:1px;font-size:15px}
+ #stage .dock .design .res-pic,#stage .dock .design .pic{width:18px;height:18px}
+ #stage .dock.research .spending>div{padding-inline:6px;gap:4px}
+ #stage .dock.research .spending .pic{width:22px;height:22px}
+ #stage .dock.research .spending span{font-size:15px}
+ #stage .dock.research .spending small{font-size:13px}
+ #stage .dock.research .spending strong{width:19px;font-size:18px}
+ #stage .dock.research .spending .ib{width:32px;height:32px;min-height:32px}
+ #stage .dock.research .spend-total{font-size:16px}
+ #stage .dock.research .spend-total .pic{width:20px;height:20px}
+}
+@container decision (max-width:254px){
+ #stage .dock.research .spending span{font-size:14px}
+ #stage .dock.research .spending>div{padding-inline:4px;gap:3px}
+ #stage .dock .panel .dock-bar h2{font-size:16px}
+ #stage .dock .panel .dock-bar>svg{width:19px}
+ #stage .dock .build-list .build-opt.design .ask-price small{font-size:12px}
+ #stage .dock .build-list .build-opt.design .contract b{font-size:15px}
+}
+
+@media (max-height:365px) and (min-aspect-ratio:1){
+ #stage .dock.construction .shore{padding:4px 8px 7px;gap:4px}
+ #stage .dock.construction .build-list{gap:4px}
+ #stage .dock.construction .build-list .build-opt.design{padding-block:3px;column-gap:4px;line-height:1.04}
+ #stage .dock.construction .build-opt .contract{gap:1px}
+ #stage .dock.construction .build-opt .contract>span{font-size:13px;gap:2px}
+ #stage .dock.construction .build-opt .contract img{width:16px;height:16px}
+}
+
