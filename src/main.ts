@@ -13,7 +13,7 @@ import {transfer,clearTransfers} from './render/transfers'
 import {dealCard,skipDeal,cancelDeal} from './render/deal'
 import {anchorCaption,mapHintPoint} from './render/anchor'
 import {forecast,hazardAt} from './forecast'
-import {prepareCards} from './cards'
+import {prepareCards,cardBack} from './cards'
 import {tradeSelection,changeTradeAmount} from './trade'
 import {attachDock,freeDock,isDock,highlightForecast,stepTip} from './dock'
 import {riskPanel,rollPanel,firstLanding,openingPanel,openingValues,rivalRoll,deckPanel,type Deck,type Phase} from './trials'
@@ -278,7 +278,8 @@ function renderScreen(){
 }
 function loadingPanel(){
   const t=tr('Остров поднимается из воды','The island rises')
-  return dialog(`${picture('idol-2','loading-idol')}<h2>${t}</h2><progress id="progress" max="1" value=".1"></progress>`,t,'loading','')
+  const decks=`<div class="loading-pack" aria-hidden="true">${cardBack('decay')}${cardBack('blessing')}</div>`
+  return dialog(`${decks}<h2 id="loading-title">${t}</h2><progress id="progress" aria-labelledby="loading-title" max="1" value=".1"></progress>`,t,'loading','')
 }
 function renderOverlay(preserve=false){
   cancelDeal()

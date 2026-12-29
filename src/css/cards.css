@@ -59,7 +59,9 @@
 #stage .dock.playing-card.faded .panel{background-position:100% center}
 #stage .playing-card .panel>.card-print{flex:1 999 auto;aspect-ratio:1.42;min-height:min(104px,12dvh);max-height:35dvh;
  border-radius:12px 12px 20% 20% / 12px 12px 10% 10%;box-shadow:0 0 0 1px var(--foil),0 3px 0 var(--rim-light),0 4px 0 var(--foil)}
-#stage .playing-card:not(.mini) .panel>.card-print{container-type:size}
+/* Explicit cross size keeps WebKit's aspect-ratio calculation from
+   narrowing the illustration when the phone tray caps its height. */
+#stage .playing-card:not(.mini) .panel>.card-print{container-type:size;width:100%;min-width:0}
 #stage .playing-card:not(.mini) .panel>.card-print i{width:107.5%;width:max(107.5%,153cqh)}
 #stage .playing-card .panel>.card-print:after{content:'';position:absolute;inset:0;box-shadow:inset 0 2px 9px #24152c42;pointer-events:none;border-radius:inherit}
 #stage .dock.playing-card .panel .dock-bar{display:block;text-align:center;padding:clamp(13px,2.4dvh,23px) 2px 0;background:none;border:0;min-height:auto}
@@ -188,12 +190,14 @@
 #transfers .card-flight,#transfers .draw-light{position:absolute;inset:0;pointer-events:none}
 .card-flight{--shine:#ffe7a7;--flash:#ffc46370}
 .card-flight.decay{--shine:#e8c2ff;--flash:#b16cff8a}
-.draw-light{opacity:0;background:radial-gradient(ellipse at 63% 49%,var(--flash),#06122242 36%,#030f22bb 93%)}
+.draw-light{opacity:0;will-change:opacity;background:radial-gradient(ellipse at 63% 49%,var(--flash),#06122242 36%,#030f22bb 93%)}
 @media(max-aspect-ratio:1){.draw-light{background:radial-gradient(ellipse at 50% 49%,var(--flash),#06122242 45%,#030f22bb 93%)}}
 .card-flight .stack,.card-flight .lifted{position:absolute;inset:0 auto auto 0;will-change:transform;pointer-events:none}
-.card-flight .stack{opacity:0;aspect-ratio:2/3}
-.card-flight .stack .card-back,.card-flight .lifted .card-back{position:absolute;inset:0;width:100%;height:100%;
- box-shadow:inset 0 0 0 2px var(--shine),0 3px 0 #482235,0 5px 0 1px var(--shine),0 13px 15px #10142a8a}
+/* Fan four cached prints above one soft shadow. The pack and its layers
+   are discarded as soon as the real decision reaches its resting place. */
+.card-flight .stack{opacity:0;aspect-ratio:2/3;box-shadow:0 13px 15px #10142a8a;border-radius:8%/5.34%}
+.card-flight .stack .card-back,.card-flight .lifted .card-back{position:absolute;inset:0;width:100%;height:100%}
+.card-flight .stack .card-back{will-change:transform;box-shadow:0 3px 0 #482235,0 5px 0 1px var(--shine)}
 .card-flight .stack .card-back:first-child{transform:translateY(calc(10% * var(--fan))) rotate(calc(-9deg * var(--fan)))}
 .card-flight .stack .card-back:nth-child(2){transform:translateY(calc(7% * var(--fan))) rotate(calc(-4deg * var(--fan)))}
 .card-flight .stack .card-back:nth-child(3){transform:translateY(calc(4% * var(--fan))) rotate(calc(5deg * var(--fan)))}
