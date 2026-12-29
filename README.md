@@ -22,6 +22,12 @@ Explore a shifting island in a turn-based expedition for one player and up to th
 
 Scroll or pinch to zoom. Long press or right-click a tile to inspect it. Open `encounter.html` on the same site for a playable encounter with the Water idol. The encounter stays in its own tab and leaves the main save untouched.
 
+## Карты · Cards
+
+На странице `decks.html` можно рассмотреть все 17 карт. Выберите карту и нажмите на неё ещё раз, чтобы увидеть рубашку. Листайте карты стрелками или смахиванием. Число у печати показывает, сколько таких карт в начале партии.
+
+Visit `decks.html` to browse all 17 designs. Select a card, then tap it to see the back. Swipe or use the arrow keys to browse. The number beside each seal gives the initial copy count.
+
 ## Local build
 
 Use Node.js 24 and npm.

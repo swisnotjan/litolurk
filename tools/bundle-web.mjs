@@ -7,6 +7,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {album} from './album.mjs'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const {objects}=await tsImport('../src/render/catalog.ts',import.meta.url)
 const {newGame,botAction,step,saveGame,loadGame,visibleKind}=await tsImport('../src/sim/index.ts',import.meta.url)
@@ -28,6 +29,8 @@ for(let n=0;n<550&&match.winner===null;n++){
   }
   match=step(match,action)
 }
+const book=await album()
+await fs.writeFile(path.join(root,'decks.html'),book.html)
 const assets={}
 for (const rel of (await fs.readdir(root,{recursive:true})).sort()){
   const key=rel.replaceAll('\\','/')
@@ -38,7 +41,7 @@ for (const rel of (await fs.readdir(root,{recursive:true})).sort()){
   if(!/^[a-zA-Z0-9_./-]+$/.test(key)||key.startsWith('/')||key.includes('..'))throw new Error('Review archive path '+key)
   assets[key]=await fs.readFile(entry)
 }
-for(const k of ['index.html','encounter.html','THIRD-PARTY-NOTICES.txt','fonts/Harlampy-Game.woff2',...active])assert.ok(assets[k]?.length,k)
+for(const k of ['index.html','encounter.html','decks.html','THIRD-PARTY-NOTICES.txt','fonts/Harlampy-Game.woff2',...active])assert.ok(assets[k]?.length,k)
 assert.ok(assets['encounter.html'].toString('utf8').includes('id="playable-example"'))
 const html=assets['index.html'].toString('utf8')
 for (const [,url] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert.ok(assets[url],url)

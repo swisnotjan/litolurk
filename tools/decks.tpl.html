@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Литолурк · Альбом карт</title>
+<style>
+@font-face{font-family:Game;src:url('@@FONT@@') format('woff2');font-display:swap}
+:root{color-scheme:dark;font:18px/1.26 Game,sans-serif;background:#061929;color:#fff4d8;--gold:#ffda8a;--rim:#ffcc74;--active:#562a14;--glint:#ffeaba;--stock:#ffebbf;--ink:#562415;--note:#834326}
+body{margin:0;min-height:100dvh;padding:0 clamp(12px,4vw,70px) 42px;isolation:isolate}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,#061827bd,#091c2aee),var(--sea) center/cover}
+body[data-deck=decay]{--gold:#e7c2ff;--rim:#c4a4fd;--active:#422356;--glint:#f5dcff;--stock:#f4e3fd;--ink:#3b2056;--note:#684075}
+body[data-deck=decay]::before{background:linear-gradient(180deg,#231637c7,#12132cef),var(--sea) center/cover}
+*{box-sizing:border-box}
+button{color:inherit;font:inherit;cursor:pointer;appearance:none;border:0;background:none;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+button:active{scale:.98}
+img{display:block;user-select:none;pointer-events:none}
+header,main{max-width:1220px;margin:auto}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:15px;padding:31px 0 29px}
+h1{font-size:0;margin:0}
+#logo{max-width:100%;width:clamp(151px,14vw,198px)}
+nav,.languages,.bar{display:flex;align-items:center;justify-content:center;gap:4px}
+nav,.languages{padding:4px;border-radius:32px;background:#041727a6;box-shadow:0 0 0 1px #e6ffff3d}
+nav button,.languages button,.bar button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border-radius:28px;padding:4px 15px}
+nav button,.languages button{color:#d7e8e4}
+nav img{width:26px;height:26px}
+nav i{font-style:normal;opacity:.85;font-size:.92em}
+button[aria-pressed=true]:not(.print){color:var(--active);background:var(--gold);box-shadow:inset 0 1px 0 1px #fff3}
+.languages{justify-self:end}
+.languages button{min-width:43px;min-height:36px;font-size:16px;padding:0 10px}
+nav button:hover,.languages button:hover,.bar button:hover{background:#ffffff1a}
+#collection{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(17px,2.4vw,36px);padding-top:2px}
+.print,.hero{display:block;width:100%;position:relative;container-type:inline-size;perspective:1600px;aspect-ratio:2/3}
+.print{border-radius:5%/3.3%;min-width:0;transition:translate .24s}
+.card,.side{position:absolute;inset:0;border-radius:5%/3.3%}
+.card{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.27,.65,.19,1);box-shadow:0 8px 18px #0114268f}
+.front,.reverse{background:var(--stock) var(--paper) 0 center/200% 100% no-repeat;backface-visibility:hidden;overflow:hidden;
+ box-shadow:inset 0 0 0 1px var(--rim),0 .65cqw 0 var(--ink),0 .95cqw 0 var(--rim);color:var(--ink)}
+.reverse{display:grid;place-items:center;background-image:var(--backs);transform:rotateY(180deg)}
+[data-deck=decay] .side{background-position:100% center}
+#hero[aria-pressed=true] .card{transform:rotateY(180deg)}
+#hero[aria-pressed=true]{background:none;color:inherit;box-shadow:none}
+.reverse img{width:46%}
+.art{display:block;position:relative;overflow:hidden;margin:5.2cqw 5.2cqw 0;aspect-ratio:1.48;border-radius:3.3cqw 3.3cqw 17cqw 17cqw / 3.3cqw 3.3cqw 6cqw 6cqw;
+ box-shadow:0 0 0 .4cqw var(--note),0 .7cqw 0 .35cqw var(--rim),0 1.1cqw 0 .4cqw var(--note)}
+.art>span{display:block;position:absolute;inset:50% auto auto 50%;width:103%;aspect-ratio:1.5;transform:translate(-50%,-50%)}
+.art img{position:absolute;width:300%;height:200%;max-width:none}
+.number{display:flex;align-items:center;gap:1cqw;position:absolute;left:6cqw;top:7cqw;background:var(--ink);border-radius:3cqw 8cqw 8cqw 3cqw;padding:.85cqw 3cqw .85cqw 1cqw;
+ box-shadow:0 .4cqw 1.4cqw #160f27a0,inset 0 0 0 .45cqw var(--rim);font-size:5.3cqw;color:var(--glint)}
+.number img{width:8cqw}
+.words{position:absolute;inset:68cqw 8.3cqw 18.4cqw;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3.7cqw}
+@media(min-width:591px){
+ #collection .words{display:grid;grid-template-rows:16% 43% 30%;align-content:center;justify-content:stretch;justify-items:center;gap:2cqw}
+ #collection .note{width:100%}
+}
+.name{font-size:7.1cqw;line-height:1.04;text-wrap:balance}
+.rule{font-size:5.3cqw;line-height:1.13;text-wrap:balance}
+.note{font-size:4.22cqw;color:var(--note);text-wrap:balance;line-height:1.11;padding-top:3.2cqw;
+ background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--note) 68%,transparent),transparent) top center/72% 1px no-repeat}
+.seal{display:flex;align-items:center;justify-content:center;gap:2.6cqw;position:absolute;bottom:6.7cqw;left:10cqw;right:10cqw}
+.seal img{width:10cqw}
+.seal::before,.seal::after{content:'';width:26cqw;height:1px;background:linear-gradient(90deg,transparent,var(--note))}
+.seal::after{transform:rotate(180deg)}
+@media(hover:hover){
+ .print:hover{translate:0 -6px}
+ .print:hover .card{transform:rotateX(4deg);box-shadow:0 16px 31px #02132194,0 0 0 2px var(--rim)}
+}
+dialog{padding:0;border:0;max-width:none;max-height:none;inset:0;width:100%;height:100%;background:#030e1cdd;overflow:auto;overscroll-behavior:contain;color:#fff5d8}
+dialog::backdrop{background:#02152470;backdrop-filter:blur(8px)}
+body:has(dialog[open]){overflow:hidden}
+.viewer{margin:auto;min-height:100%;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;padding:22px 0 20px}
+.hero{width:min(92vw,460px,max(260px,calc((100dvh - 116px) * .6667)));flex:none;cursor:pointer;border-radius:5%/3.3%}
+.bar{gap:9px}
+.bar button{background:#092838;box-shadow:inset 0 0 0 1px #9abdce7d;min-width:46px;min-height:46px;padding:0 12px}
+.bar svg{height:21px;width:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pos{min-width:65px;font-size:18px;text-align:center}
+@media(min-width:801px) and (max-width:1100px){
+ #collection{grid-template-columns:repeat(3,minmax(0,1fr))}
+ header{grid-template-columns:1fr auto auto}
+ nav button{padding:3px 11px;font-size:17px}
+}
+@media(max-width:800px){
+ header{grid-template-columns:1fr 1fr;gap:21px;padding:21px 0 24px}
+ nav{grid-column:span 2;grid-row:2;justify-self:center}
+ #collection{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}
+}
+@media(max-width:590px){
+ header{gap:14px;padding-block:16px 17px}
+ nav{width:100%;font-size:clamp(14px,4.1vw,18px)}
+ nav button{padding:3px 4px;gap:5px;flex:auto;min-height:37px}
+ nav img{width:19px;height:19px}
+ #collection{gap:17px 12px}
+ #collection .art{aspect-ratio:1.06}
+ #collection .art>span{width:145%}
+ #collection .words{inset:92cqw 8cqw 25cqw}
+ #collection .name{font-size:9.6cqw}
+ #collection .note,#collection .rule{display:none}
+ #collection .seal img{width:14cqw}
+ #collection .number{font-size:8cqw}
+ #collection .number img{width:11cqw}
+}
+@media(max-width:360px){nav img{display:none}.bar{gap:5px}#pos{min-width:58px}.bar button{min-width:42px;padding:0 9px}}
+@media(min-height:461px) and (max-height:520px){
+ .viewer{padding-block:10px;gap:12px}
+ .hero{width:min(92vw,calc((100dvh - 82px) * .6667))}
+}
+@media(max-height:510px) and (orientation:landscape),(max-height:460px){
+ .viewer{flex-direction:row;gap:20px;padding:12px}
+ .hero{width:min(72vw,max(194px,calc((100dvh - 33px) * .6667)))}
+ .bar{flex-direction:column;gap:5px}
+ .bar button{min-width:42px;padding:0 10px;min-height:40px}
+ #pos{min-width:50px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1><img id="logo" alt="Литолурк"></h1>
+<nav id="decks" aria-label="Колоды"></nav>
+<div class="languages" role="group" aria-label="Язык"><button id="ru" lang="ru">RU</button><button id="en" lang="en">EN</button></div>
+</header>
+<main><div id="collection"></div></main>
+<dialog id="inspector">
+ <div class="viewer">
+  <button type="button" class="hero" id="hero"></button>
+  <div class="bar">
+   <button id="previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+   <div id="pos" aria-live="polite"></div>
+   <button id="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+   <button id="flip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6H5a3 3 0 00-3 3v6a3 3 0 003 3h2m10-12h2a3 3 0 013 3v6a3 3 0 01-3 3h-2M9 4l6-2v20l-6-2z"/></svg></button>
+   <button id="swap">EN</button>
+   <button id="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+  </div>
+ </div>
+</dialog>
+<script>
+const {decks,images}=@@DATA@@
+const get=id=>document.getElementById(id)
+const root=document.documentElement,body=document.body,collection=get('collection'),hero=get('hero'),inspector=get('inspector')
+for(const [key,value]of [['paper','card-stock'],['backs','card-backs'],['sea','sea']])root.style.setProperty('--'+key,'url("'+images[value]+'")')
+let deck=0,mode='ru',index=0
+const tr=(a,b)=>mode==='ru'?a:b
+const img=(id,style='')=>'<img alt="" draggable="false" src="'+images[id]+'" style="'+style+'">'
+function face(item,back=false){
+ const [name,rule,note]=item[mode],symbol=decks[deck].id
+ const crop='left:'+item.left+'%;top:'+item.top+'%'
+ return '<span class="card"><span class="front side"><span class="art"><span>'+img(item.sheet,crop)+'</span></span>'+
+ '<span class="number">'+img(symbol)+'×'+item.n+'</span><span class="words"><span class="name">'+name+'</span>'+
+ '<span class="rule">'+rule+'</span><span class="note">'+note+'</span></span><span class="seal">'+img(symbol)+'</span></span>'+
+ (back?'<span class="reverse side">'+img(symbol)+'</span>':'')+'</span>'
+}
+function label(button,text){button.setAttribute('aria-label',text);button.title=text}
+function list(){
+ body.dataset.deck=decks[deck].id
+ root.lang=mode
+ const book=tr('Литолурк · Альбом карт','Litolurk · Card album')
+ get('logo').src=images[mode==='ru'?'logo':'logo-en']
+ document.title=book;get('logo').alt=book
+ get('decks').setAttribute('aria-label',tr('Колоды','Decks'))
+ document.querySelector('.languages').setAttribute('aria-label',tr('Язык','Language'))
+ get('ru').setAttribute('aria-pressed',mode==='ru')
+ get('en').setAttribute('aria-pressed',mode==='en')
+ for(const [i,d]of decks.entries()){
+  const b=get('decks').children[i]||document.createElement('button')
+  b.innerHTML=img(d.id)+(i===0?tr('Благоденствие','Blessing'):tr('Распад','Decay'))+'<i>'+d.total+'</i>'
+  label(b,d[mode]+' · '+d.total)
+  b.setAttribute('aria-pressed',i===deck)
+  b.onclick=()=>{if(i!==deck){deck=i;list()}}
+  if(!b.isConnected)get('decks').append(b)
+ }
+ collection.replaceChildren(...decks[deck].cards.map((entry,i)=>{
+  const button=document.createElement('button')
+  button.className='print';button.innerHTML=face(entry)
+  button.setAttribute('aria-haspopup','dialog')
+  button.setAttribute('aria-label',entry[mode][0]+' ×'+entry.n)
+  button.onclick=()=>{
+   index=i;show()
+   inspector.showModal()
+   inspector.scrollTop=0;hero.focus({preventScroll:true})
+  }
+  return button
+ }))
+ label(get('previous'),tr('Предыдущая карта','Previous card'))
+ label(get('next'),tr('Следующая карта','Next card'))
+ label(get('flip'),tr('Перевернуть','Flip'))
+ label(get('close'),tr('Закрыть','Close'))
+ get('swap').textContent=tr('EN','RU')
+ label(get('swap'),tr('In English','По-русски'))
+}
+function show(){
+ const group=decks[deck],item=group.cards[index]
+ hero.setAttribute('aria-pressed','false')
+ hero.innerHTML=face(item,true)
+ hero.setAttribute('aria-label',item[mode].join(' · ')+' · '+tr('Перевернуть','Flip'))
+ inspector.setAttribute('aria-label',item[mode][0])
+ get('pos').textContent=(index+1)+' / '+group.cards.length
+ get('pos').setAttribute('aria-label',item[mode][0]+' · '+get('pos').textContent)
+}
+function turn(){
+ const back=hero.getAttribute('aria-pressed')!=='true'
+ hero.setAttribute('aria-pressed',back)
+ hero.setAttribute('aria-label',(back?decks[deck][mode]:decks[deck].cards[index][mode].join(' · '))+' · '+tr('Перевернуть','Flip'))
+}
+function advance(amount){
+ const n=decks[deck].cards.length
+ index=(index+amount+n)%n
+ show()
+}
+get('ru').onclick=()=>{mode='ru';list()}
+get('en').onclick=()=>{mode='en';list()}
+get('previous').onclick=()=>advance(-1)
+get('next').onclick=()=>advance(1)
+get('flip').onclick=turn
+get('swap').onclick=()=>{
+ const reverse=hero.getAttribute('aria-pressed')==='true'
+ mode=tr('en','ru')
+ list();show()
+ if(reverse)turn()
+}
+get('close').onclick=()=>inspector.close()
+inspector.onclose=()=>collection.children[index].focus()
+inspector.onclick=event=>{if(event.target===inspector||event.target.classList.contains('viewer'))inspector.close()}
+let touch=null,swiped=false
+hero.addEventListener('touchstart',e=>{
+ swiped=false
+ touch=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null
+},{passive:true})
+hero.addEventListener('touchmove',e=>{if(e.touches.length!==1)touch=null},{passive:true})
+hero.addEventListener('touchend',e=>{
+ if(!touch)return
+ const x=e.changedTouches[0].clientX-touch[0],y=e.changedTouches[0].clientY-touch[1]
+ touch=null
+ if(Math.abs(x)>46&&Math.abs(x)>Math.abs(y)*1.5){swiped=true;advance(x<0?1:-1)}
+},{passive:true})
+hero.onclick=e=>{if(swiped&&e.detail)swiped=false;else turn()}
+inspector.onkeydown=event=>{
+ if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
+  event.preventDefault()
+  advance(event.key==='ArrowRight'?1:-1)
+ }
+}
+list()
+</script>
+</body>
+</html>
