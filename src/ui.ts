@@ -73,7 +73,7 @@ export function die(n:number,delay=0){
   return `<span class="die" style="--delay:${delay}ms" role="img" aria-label="${n}"><span class="cube">${faces.map(v=>picture('die-'+v,'die-face')).join('')}</span></span>`
 }
 export const printCost=(r:Resources,avail?:Resources,showZero=false)=>`<span class="res-inline">${RESOURCES.filter(k=>r[k]||showZero).map(k=>res(k,r[k],avail && r[k]>avail[k])).join('')}</span>`
-export const res=(k:Resource,n:string|number,bad=false)=>`<span class="res ${bad?'lack':''}">${picture(k,'res-pic',tr(({food:'Еда',ore:'Ископаемые',wood:'Дерево'})[k],k))}${n}</span>`
+export const res=(k:Resource,n:string|number,bad=false)=>`<span class="res ${bad?'lack':''}">${picture(k,'res-pic',tr(({food:'Еда',ore:'Руда',wood:'Дерево'})[k],k))}${n}</span>`
 export function dialog(body:string,label:string,cls='',closeAct='close'){
   return `<div class="veil ${cls}" data-dismiss="${closeAct}"><section class="panel" role="dialog" aria-modal="true" aria-label="${escape(label)}">
     ${closeAct?ib(closeAct,tr('Закрыть','Close'),'close','dismiss',22):''}${body}</section></div>`

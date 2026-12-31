@@ -127,7 +127,9 @@ test('Both languages show actual capped income, storage, next goal and save warn
     assert.match(hint, language === 'ru' ? /3 действия на всех/ : /3 shared actions/)
     for (const a of paths(g)[0]) g = playMira(step(g, a))
     const panel = lessonComplete(g, true)
-    assert.match(panel, /food\.svg"[^>]*> 0 .*wood\.svg"[^>]*> \+1 .*ore\.svg"[^>]*> \+1/)
+    const receipt = panel.match(/<div class="lesson-yield">(.*?)<\/div>/)?.[1] ?? ''
+    assert.doesNotMatch(receipt, /food\.svg|\+0/)
+    assert.match(receipt, /ore\.svg"[^>]*>\+1.*wood\.svg"[^>]*>\+1/)
     assert.match(panel, language === 'ru' ? /Склад еды полон/ : /Food storage is full/)
     assert.match(panel, language === 'ru' ? /\+6 опыта/ : /\+6 XP/)
     const warning = language === 'ru' ? /заменит сохранение/ : /replaces your save/

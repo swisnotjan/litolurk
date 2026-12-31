@@ -1,18 +1,23 @@
 import './style.css'
 import {installArt, art, palette} from './assets'
-import {botAction, legalActions, loadGame, newGame, saveGame, step, visibleKind, RESOURCES, type Game,type Action,type Resources,type GameEvent,type GameOptions,type Faction,type Side,type Difficulty} from './sim'
-import {prefs, tr, byId, setup, escape, read, write, remember, names, coord, signed, example} from './state'
+import {botAction, legalActions, loadGame, newGame, saveGame, step, visibleKind, type Game,type Action,type Resources,type GameEvent,type GameOptions,type Faction,type Difficulty} from './sim'
+import {prefs, tr, byId, setup, escape, read, write, remember, names, coord, signed, example, knowBasics} from './state'
 import {btn,icon,logo,avatar,dialog,ib,picture,die} from './ui'
-import {menu,initCover,setupPanel,settingsPanel,guide,aboutPanel} from './menus'
+import {menu,coastline,initCover,setupPanel,settingsPanel,guide,aboutPanel} from './menus'
 import {hud,tip,info,inspectPanel,journal,pausePanel,endPanel,scorePanel,supplyPanel} from './hud'
-import {buildingPanel,firstSite,campPanel,confirmPanel,researchPanel,defaultPayment,spellPanel,eventGroup,endPreview} from './actions'
+import type {Distribution} from './payment'
+import {changePayment,buildingPanel,buildSlots,firstSite,campPanel,confirmPanel,researchPanel,defaultPayment,spellPanel,eventGroup,endPreview} from './actions'
 import {tileName,eventText,label,xpLabel,apLabel,resourceMessage} from './text'
 import {sound} from './sound'
 import {pendingHistory} from './activity'
+import {botDelay,recap} from './recap'
 import {transfer,clearTransfers} from './render/transfers'
 import {dealCard,skipDeal,cancelDeal} from './render/deal'
 import {anchorCaption,mapHintPoint} from './render/anchor'
 import {forecast,hazardAt} from './forecast'
+import {tileIntent,reversible,islandOptions,type Step} from './control'
+import {arrowBerth,pickBerth,berth,stageCamps,type Berth} from './coast'
+import {march,pathTo} from './path'
 import {prepareCards,cardBack} from './cards'
 import {tradeSelection,changeTradeAmount} from './trade'
 import {attachDock,freeDock,isDock,highlightForecast,stepTip} from './dock'
@@ -21,23 +26,30 @@ import {diceStage,castTime} from './render/dice'
 import {CastClock} from './render/cast-clock'
 import {openSlot,parkForReload,takeReload} from './reload'
 import {sequence,unpack,pack,isCard,openingRounds,throwsDice,values,type Sequence,type Beat,type Resume} from './timeline'
-import {lessonOptions,lessonHint,lessonComplete,accepts,instruction} from './lesson'
+import {lessonOptions,lessonLeader,lessonHint,lessonComplete,accepts,instruction} from './lesson'
 import {Board} from './render/board'
 import {Library} from './render/library'
 import {Table} from './render/table'
 import {xy,type BoardActions,type Surface,type Hit} from './render/types'
 
-type Modal='setup'|'settings'|'guide'|'about'|'pause'|'scoreboard'|'journal'|'build'|'camp'|'research'|'spell'|'inspect'|'risk'|'end'|'result'|'lost'|'encounter'|'free'|'import'|'opening'|'loading'|'taught'|'throw'|'supply'|'deck'
+type Modal='setup'|'replace'|'settings'|'guide'|'about'|'pause'|'scoreboard'|'journal'|'build'|'camp'|'research'|'spell'|'inspect'|'risk'|'end'|'result'|'lost'|'encounter'|'free'|'import'|'opening'|'loading'|'taught'|'throw'|'supply'|'deck'
 let deck:Deck='decay'
 let factionList=false
 const root=byId('stage'), screen=byId('screen'), overlay=byId('modal'), scene=byId('scene'), hint=byId('hint')
 let saved:Game|null=null, game:Game|null=null
 let savedView:string|null=null
+// A proposed island has no playable turn or save slot until Land is pressed.
+type Shore={match:Game;previous?:Game}
+let shore:Shore|undefined
+let editing:typeof setup|undefined
+// A preview never owns the save, game, journal or RNG. Only the player's
+// final target turns it into a real transaction (see planSpell and apply).
+let casting:Game|null=null
 let surface:Surface|undefined
 let lostWebGL=false
 let selected=0, pointing:number|null=null, inspecting=0, site=0, risk=0,guideTab=0
 let peeking=false, busy=false, spectating=false, starting=false,hasSaved=true
-let lastEffects:GameEvent[]=[],payment:Resources={food:5,ore:5,wood:5},exchangeIndex=-1
+let lastEffects:GameEvent[]=[],payment:Distribution={pay:{food:5,ore:5,wood:5}},exchangeIndex=-1
 type Bookmark={act:string,index:number}
 function rememberFocus(owner:HTMLElement):Bookmark|undefined{
   const el=document.activeElement
@@ -55,14 +67,17 @@ let overlayFocus:Bookmark|undefined
 let banner='',bannerTimer=0,noticeTimer=0,inputTimer=0,actionTimer=0,botTimer=0
 let incoming:Game|null=null
 let history:Modal[]=[]
-const underlays=new Map<Modal,{key?:Bookmark,scroll:number,entries?:string[]}>()
+const underlays=new Map<Modal,{key?:Bookmark,scroll:number,entries?:string[],folded:boolean}>()
 let folded=false, candidate=-1, recent:number[]=[], highlighted:number|null=null
-let run:Sequence|null=null, beatIndex=0, openingIndex=0, phase:Phase='ready', autoCast=false
+let run:(Sequence&{trail?:number[]})|null=null, beatIndex=0, openingIndex=0, phase:Phase='ready', autoCast=false
 let savedCursor:Resume|null=null, incomingCursor:Resume|null=null
 let disposeCast=()=>{}, disposeRival=()=>{}
 let phaseTimer=0, castFrame=0, closeTimer=0
 let lastShot=0
 let turnAt=0, sounded=false, impacts=0
+let showRecap=false
+type Order={match:Game;selected:number;turnAt:number;recent:number[];showRecap:boolean;action:Action}
+const orders:Order[]=[]
 const throwTime=new CastClock()
 function startCast(){throwTime.reset();sounded=false;impacts=0}
 const diceMotion=()=>prefs.motion&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -98,7 +113,6 @@ function animateCast(total:number,impact?:number,count=1,duel?:DuelCast){
   }
   castFrame=requestAnimationFrame(tick)
 }
-const isChoice=()=>state()==='encounter'&&!!game?.pending
 const inStory=()=>!!run||history.includes('opening')
 const clearStage=()=>{holdCast();clearTimeout(closeTimer);disposeCast();disposeCast=()=>{};disposeRival();disposeRival=()=>{}}
 let hoverKey='',hoverX=0,hoverY=0
@@ -108,22 +122,42 @@ let training=false
 const library=new Library()
 const state=()=>history[history.length-1]
 const g=()=>game!
+const decision=()=>casting??g()
 const actions=()=>game?legalActions(game):[]
 const isHuman=()=>!!game&&game.active===0&&game.winner===null
 const sessionOver=()=>game!==null&&game.winner!==null
 const stopTimers=()=>{clearStage();clearTimeout(actionTimer);clearTimeout(botTimer);clearTimeout(bannerTimer);clearTimeout(noticeTimer);clearTimeout(inputTimer)}
 const defaultSelection=(match:Game)=>match.players[0].units.find(u=>!u.wait)?.id??match.players[0].units[0]?.id??0
 const unit=()=>game?.players[0].units.find(u=>u.id===selected)
-const choices=()=>isHuman()?actions():[]
+const choices=()=>isHuman()?legalActions(decision()):[]
 function moveAction(i:number){
-  return choices().find(a=>a.type==='move'&&a.unit===selected&&a.to===i)
+  return choices().find((a):a is Step=>a.type==='move'&&a.unit===selected&&a.to===i)
+}
+function previewMove(i:number){
+  if(!game||state()||training||busy||run||peeking)return
+  const intent=tileIntent(game,selected,i,moveAction(i))
+  if(intent.what==='move')return {move:intent.move,steps:1}
+  if(intent.what==='inspect'&&i<100&&!game.players[0].units.some(u=>u.pos===i)){
+    const path=pathTo(game,selected,i)
+    if(path)return {move:{type:'move',unit:selected,to:i} as Step,steps:path.length}
+  }
+}
+function inspectedPath(){
+  if(!game||history.length!==1||state()!=='inspect'||training||peeking||run||casting||busy)return
+  return pathTo(game,selected,inspecting)
+}
+function inspectContent(){
+  const path=inspectedPath()
+  const action:Step|undefined=path?{type:'move',unit:selected,to:inspecting}:
+    history.length===1&&!run&&!training&&!peeking?moveAction(inspecting):undefined
+  return inspectPanel(g(),inspecting,action,history.length>1||!!run||training||peeking,selected,path?.length)
 }
 const viewKey=(g:Game)=>JSON.stringify([g.seed,g.players.length,g.nextEvent,g.rng])
 // Selection and read status are local preferences. Save files and the
 // simulation never need them, even if a browser loses the preference store.
 function saveView(){
   if(training||!saved)return
-  savedView=JSON.stringify({key:viewKey(saved),selected,turnAt,recent})
+  savedView=JSON.stringify({key:viewKey(saved),selected,turnAt,recent,showRecap})
   if(hasSaved)write('mapView',savedView)
 }
 function restoreView(match:Game){
@@ -131,6 +165,7 @@ function restoreView(match:Game){
     const data=JSON.parse(savedView||read('mapView')||'null')
     if(data?.key!==viewKey(match))return
     if(match.players[0].units.some(u=>u.id===data.selected))selected=data.selected
+    if(typeof data.showRecap==='boolean')showRecap=data.showRecap
     if(Number.isSafeInteger(data.turnAt)&&data.turnAt>0&&data.turnAt<=match.nextEvent)turnAt=data.turnAt
     if(Array.isArray(data.recent))recent=[...new Set<number>(data.recent.filter((t:unknown)=>typeof t==='number'&&Number.isInteger(t)&&t>=0&&t<100))]
   }catch{/* Stale UI preferences cannot invalidate a saved match. */}
@@ -169,7 +204,8 @@ function tooltip(x:number,y:number,html:string,key:string,wait=360){
     if(surface&&/^(cell|key)-\d+$/.test(key)){
       const active=unit()?.pos
       const tile=Number(key.split('-')[1])
-      const tiles=routes.includes(tile)&&active!==undefined?[active,...routes]:[tile]
+      const path=game&&active!==undefined?pathTo(game,selected,tile):undefined
+      const tiles=active===undefined?[tile]:routes.includes(tile)?[active,...routes]:path?[active,...path]:[tile]
       const pos=mapHintPoint(surface,tiles,{x:hoverX,y:hoverY},r,{x:9,y:top,width:right-9,height:bottom-top},!!panel)
       hint.style.left=Math.round(pos.x)+'px';hint.style.top=Math.round(pos.y)+'px'
       return
@@ -200,6 +236,10 @@ function setBanner(html:string,ms:number){
   bannerTimer=window.setTimeout(()=>{banner='';screen.querySelector('.field-status')?.replaceChildren()},ms)
 }
 function setSelection(){
+  if(shore&&surface){
+    surface.mark({selected:0,next:[shore.match.players[0].gate],pointing:null,peeking:false,active:true,coast:true,station:'flag'})
+    return
+  }
   if(!game||!surface)return
   const task=training?instruction(game,selected):null
   const legal=task?choices().filter(a=>accepts(task,a)):choices()
@@ -209,12 +249,13 @@ function setSelection(){
   let targets:number[]=[]
   let station:Parameters<Surface['mark']>[0]['station']
   let point=pointing
+  const path=inspectedPath()
   if(v==='build'||v==='free'){
     station='build'
     targets=training?[84]:[...new Set(legal.flatMap(a=>a.type==='build'||a.type==='freeBuild'?[a.tile]:[]))]
-    point=site
+    point=site>=0?site:null
   }else if(v==='risk'){station='battle';targets=[risk];point=risk}
-  else if(v==='inspect'){station='inspect';targets=[];point=inspecting}
+  else if(v==='inspect'){station='inspect';targets=path??[];point=inspecting}
   else if(v==='throw'){
     const t=beat()?.tile
     if(t!==undefined){targets=[t];point=t}
@@ -245,19 +286,22 @@ function setSelection(){
   const trial:Parameters<Surface['mark']>[0]['trial']=v==='throw'&&!folded&&b?.roll&&b.tile!==undefined?
     {tile:b.tile,unit:b.unit,reward:b.kind==='reward',state:phase!=='settled'?phase:b.roll.success?'won':b.roll.kind==='village'||b.roll.kind==='altar'?'other':'lost'}:undefined
   root.dataset.cast=surface.mode==='webgl'&&prefs.motion&&!prefs.quickRolls?trial?.state||'':''
-  surface.mark({next:v?[...new Set(targets)]:moving?next:[],selected,pointing:highlighted??point,peeking,active:moving||!!station,station,approach,recent:v?[]:recent,trial,hazards})
+  surface.mark({trail:!!path,next:v?[...new Set(targets)]:moving?next:[],selected,pointing:highlighted??point,peeking,active:moving||!!station,station,approach,recent:v?[]:recent,trial,hazards})
 }
 function renderScreen(){
   const keep=rememberFocus(screen)
   const restore=()=>{if(!state())focusAgain(screen,keep)}
   hideTip()
   root.classList.toggle('last-shot',!!lastShot)
-  root.classList.toggle('match',!!game)
+  root.classList.toggle('match',!!game||!!shore)
+  root.classList.toggle('placing',!!shore)
   root.classList.toggle('mentored',training)
-  root.classList.toggle('home',!game)
-  if(!game){screen.innerHTML=menu(saved,!hasSaved||!!example);restore();return}
-  const lesson=training&&game.round<=3
-  screen.innerHTML=hud({game,selected,busy,changes:recent.length,starting:history.includes('opening'),peeking,banner:lesson?'':banner,tip:peeking||training?'':tip(game,selected,choices())})
+  root.classList.toggle('home',!game&&!shore)
+  if(shore){screen.innerHTML=coastline(shore.match,!!shore.previous);setSelection();restore();return}
+  if(!game){screen.innerHTML=menu(saved,!hasSaved||!!example,savedCursor);restore();return}
+  const lesson=training&&game.round<=3?instruction(game,selected):undefined
+  const briefing=showRecap&&!training&&!peeking&&!busy&&!run?recap(game):''
+  screen.innerHTML=hud({game,selected,busy,lesson,undo:!busy&&!run&&!peeking?orders.at(-1)?.action:undefined,changes:training?0:recent.length,starting:history.includes('opening'),peeking,banner:lesson?'':banner,tip:peeking||training?'':briefing||tip(game,selected,choices())})
   if(lastShot){
     const who=game.players[game.winner??0]
     const score=game.winner===null?icon('skull',25):game.reason==='idols'?picture('idol-2')+' '+who.idols+'/3':
@@ -265,11 +309,11 @@ function renderScreen(){
     screen.insertAdjacentHTML('beforeend',`<div class="decisive" aria-hidden="true">${avatar(who.id)} ${names(who.id)} <b>${score}</b></div>`)
   }
   if(lesson){
-    const coach=instruction(game,selected)
+    const coach=lesson
     screen.querySelector('.hud')!.insertAdjacentHTML('beforeend',lessonHint(game,selected))
     for(const b of screen.querySelectorAll<HTMLButtonElement>('.unit,.verbs button,.end')){
       const act=b.dataset.act||''
-      if(coach.targets.includes(act))b.classList.add('teaching')
+      if(coach.targets.includes(act)){if(act!=='end')b.classList.add('teaching')}
       else if(!act.startsWith('unit-')||!coach.units.includes(Number(act.slice(5))))b.disabled=true
     }
   }
@@ -297,7 +341,7 @@ function renderOverlay(preserve=false){
   root.classList.toggle('situ',docked)
   root.classList.toggle('folded',docked&&folded)
   root.classList.toggle('judging',current==='throw')
-  root.dataset.view=current||''
+  root.dataset.view=current||(shore?'landing':'')
   sound.tension((current==='throw'||current==='opening')&&!folded&&phase==='rolling')
   hideTip()
   const old=overlay.querySelector('.scrollable')
@@ -327,22 +371,23 @@ function renderOverlay(preserve=false){
     case 'throw':html=rollPanel(beat()!,phase,nextBeat());break
     case 'supply':html=supplyPanel(g());break
     case 'deck':html=deckPanel(deck);break
-    case 'setup':html=setupPanel(!!saved,factionList);break
+    case 'setup':html=setupPanel(factionList);break
+    case 'replace':html=confirmPanel(tr('Заменить партию?','Replace your save?'),tr('Текущая партия','Current game')+' · '+tr('Раунд','Round')+' '+saved?.round,tr('Заменить и высадиться','Replace and land'),'replace','warning',true);break
     case 'settings':html=settingsPanel();break
     case 'guide':html=guide(guideTab,!game);break
     case 'taught':html=lessonComplete(g(),!!saved);break
     case 'about':html=aboutPanel();break
     case 'scoreboard':html=scorePanel(g());break
     case 'journal':html=journal(g());break
-    case 'pause':html=pausePanel(g(),surface?.mode==='table',training,!hasSaved);break
-    case 'build':case 'free':html=buildingPanel(g(),site,current==='free');break
+    case 'pause':html=pausePanel(g(),surface?.mode==='table',training,!hasSaved,history.includes('opening'));break
+    case 'build':case 'free':html=buildingPanel(decision(),site,current==='free',!!casting,training);break
     case 'camp':html=campPanel(g());break
-    case 'research':html=researchPanel(g(),payment);break
+    case 'research':html=researchPanel(g(),payment.pay);break
     case 'spell':html=spellPanel(g());break
-    case 'inspect':html=inspectPanel(g(),inspecting,history.length===1&&!run&&(!training||instruction(g(),selected).moves.includes(inspecting))?moveAction(inspecting):undefined,history.length>1||!!run||training);break
+    case 'inspect':html=inspectContent();break
     case 'risk':html=riskPanel(g(),selected,risk);break
     case 'end':html=endPreview(g());break
-    case 'encounter':html=eventGroup(g(),lastEffects,exchangeIndex,candidate,beat()?.before.queue);break
+    case 'encounter':html=eventGroup(decision(),casting?[]:lastEffects,exchangeIndex,candidate,beat()?.before.queue,!!casting);break
     case 'result':case 'lost':
       overlay.style.setProperty('--finish-art','url("'+art(g().winner===0?'sunrise':'moonrise','webp')+'")')
       html=endPanel(g(),current==='lost');break
@@ -372,8 +417,6 @@ function renderOverlay(preserve=false){
       if(!a||!accepts(task,a))choice.disabled=true
       else choice.classList.add('teaching')
     }
-    const help=overlay.querySelector('.construction .fine')
-    if(help)help.textContent=tr('Постройте ферму на E9. Здесь она принесёт 2 еды за ход.','Build a farm on E9. It will produce 2 food per turn here.')
   }
   if(preserve){
     overlay.querySelector('.veil')?.classList.add('still')
@@ -407,7 +450,7 @@ function restoreTurns(entries:string[]){
 function open(m:Modal,reset=false){
   const was=state()
   if(was&&!reset&&m!==was){
-    underlays.set(was,{key:rememberFocus(overlay),scroll:overlay.querySelector('.scrollable')?.scrollTop||0,entries:was==='journal'?expandedTurns():undefined})
+    underlays.set(was,{folded:folded&&isDock(was),key:rememberFocus(overlay),scroll:overlay.querySelector('.scrollable')?.scrollTop||0,entries:was==='journal'?expandedTurns():undefined})
   }
   if(isDock(m))folded=false
   highlighted=pointing=null
@@ -424,23 +467,39 @@ function open(m:Modal,reset=false){
     overlay.querySelector<HTMLElement>('.guide-tabs [aria-pressed=true]')?.focus({preventScroll:true})
   }
 }
+function foldPanel(){
+  folded=!folded
+  renderOverlay(true)
+  // Folding and target selection are requests to use the board immediately.
+  if(state()!=='throw')surface?.resize(true)
+}
 function close(){
+  if(state()==='setup'&&editing){Object.assign(setup,editing);editing=undefined;factionList=false}
   highlighted=null
-  if(folded&&isDock(state())){folded=false;renderOverlay(true);return}
+  if(folded&&isDock(state())){foldPanel();return}
   if(state()==='throw'||state()==='opening'){
     if(phase==='rolling')skipCast()
     else if(phase==='settled')advance()
     return
   }
+  if(casting&&(state()==='free'||state()==='encounter')){
+    casting=null;exchangeIndex=candidate=-1
+    history=[];underlays.clear();pointing=null
+    renderScreen();renderOverlay();return
+  }
   if(['free','result','lost','encounter','loading','taught'].includes(state())){
     if(state()==='free'){history=['encounter'];renderOverlay()}
     else if(state()==='encounter'&&!game?.pending)advance()
-    else if(state()==='encounter'){folded=true;renderOverlay(true)}
+    else if(state()==='encounter')foldPanel()
     return
   }
-  history.pop()
+  const leaving=history.pop()
   const prev=state(),before=underlays.get(prev)
+  folded=before?.folded??false
   renderOverlay()
+  // The next tap can arrive on the first frame back, especially while
+  // comparing two tiles from a card. Finish reframing before hit testing.
+  if(leaving==='inspect'&&prev!=='throw')surface?.resize(true)
   if(prev&&before){
     if(before.entries)restoreTurns(before.entries)
     const area=overlay.querySelector('.scrollable')
@@ -450,50 +509,65 @@ function close(){
   }
 }
 function fresh(){
-  clearTransfers()
+  orders.length=0;casting=null;cancelDeal();clearTransfers()
   stopTimers();surface?.destroy();surface=undefined;busy=false;starting=false;peeking=false
   underlays.clear();overlayFocus=undefined;history=[];spectating=false;pointing=null;banner='';lastEffects=[]
-  folded=false;candidate=-1;recent=[];highlighted=null;turnAt=0
+  folded=false;candidate=-1;recent=[];highlighted=null;turnAt=0;showRecap=false
   run=null;lastShot=0;beatIndex=openingIndex=0;phase='ready';autoCast=false
   byId('signals').replaceChildren()
   root.classList.remove('situ','folded','judging','mentored')
   byId('notices').replaceChildren();scene.replaceChildren();byId('marks').replaceChildren()
-  game=null;training=false
+  game=null;training=false;shore=editing=undefined;root.classList.remove('placing')
 }
 function toMenu(){
   fresh();sound.scene(false);renderScreen();renderOverlay()
 }
-function leaveMap(){hideTip();if(game)highlightForecast(game,null)}
+function leaveMap(){
+  const flag=shore&&document.getElementById('carried-flag')
+  if(flag)flag.hidden=true
+  hideTip();if(game)highlightForecast(game,null)
+}
 const callbacks:BoardActions={
-  hit:fieldClick,leave:leaveMap,hover:(hit,x,y)=>{
+  hit:fieldClick,leave:leaveMap,hover:(hit,x,y,carrying)=>{
+    if(carrying&&shore&&!state()){
+      const flag=byId('carried-flag')
+      flag.hidden=false
+      flag.classList.toggle('ashore',!!hit)
+      flag.lastElementChild!.textContent=hit?coord(hit.tile):''
+      const px=Math.max(42,Math.min(innerWidth-42,x))
+      flag.style.transform=`translate3d(${px}px,${y<83?y+51:y-51}px,0) translate(-50%,-50%)`
+      return
+    }
     if(!game||!hit||state()&&!isDock(state())||busy)return leaveMap()
-    const move=!state()&&!training&&!peeking?moveAction(hit.tile):null
+    const suggestion=previewMove(hit.tile),move=suggestion?.move
     if(move&&byId('signals').childElementCount){
       const rect=byId('signals').firstElementChild!.getBoundingClientRect()
       if(x>=rect.left-8&&x<=rect.right+8&&y>=rect.top-8&&y<=rect.bottom+8)byId('signals').replaceChildren()
     }
     if(hoverKey!=='cell-'+hit.tile){
-      highlightForecast(game,move||null)
+      highlightForecast(game,move||null,suggestion?.steps)
       if(!prefs.tips)return hideTip()
-      const html=move?.type==='move'?stepTip(game,move):info(game,hit.tile)
+      const html=move?.type==='move'?stepTip(game,move,suggestion?.steps):info(game,hit.tile)
       tooltip(x,y,html,'cell-'+hit.tile,move?175:420)
     }else tooltip(x,y,'',hoverKey)
   },
   error:e=>{
-    if(!game||surface?.mode!=='webgl')return
+    if(!(game||shore)||surface?.mode!=='webgl')return
     console.warn(e)
     const failed=surface
     lostWebGL=true
     window.setTimeout(()=>{
-      if(!game||surface!==failed)return
+      const position=shore?.match??game
+      if(!position||surface!==failed)return
       surface?.destroy()
-      surface=new Table(scene,game,callbacks)
+      surface=new Table(scene,position,callbacks)
       renderScreen();renderOverlay(true)
       notify(tr('Можно продолжить на настольном поле.','Continue on the tabletop map.'),'tiles')
     },0)
   }
 }
-async function start(match:Game,mode:'new'|'resume'|'rematch'|'lesson'='new',cursor:Resume|null=null){
+type Start='new'|'resume'|'rematch'|'lesson'
+async function start(match:Game,mode:Start|'shore'='new',cursor:Resume|null=null,previous?:Game){
   if(starting)return
   fresh();starting=true;training=mode==='lesson'
   open('loading',true)
@@ -507,7 +581,25 @@ async function start(match:Game,mode:'new'|'resume'|'rematch'|'lesson'='new',cur
   }catch(e){console.warn('Switching to table mode',e);lostWebGL=true}
   if(!surface)surface=new Table(scene,match,callbacks)
   prepareCards()
-  game=match;selected=defaultSelection(match);starting=false
+  starting=false
+  if(mode==='shore'){
+    shore={match,previous}
+    history=[]
+    sound.scene(true)
+    renderScreen();surface.resize();renderOverlay()
+    scene.querySelector<HTMLElement>('canvas,.map-cells')?.focus({preventScroll:true})
+    announce(tr('Выберите место для лагеря на берегу','Choose a campsite on the coast'))
+    return
+  }
+  enter(match,mode,cursor)
+}
+function enter(match:Game,mode:Start,cursor:Resume|null=null){
+  if(!surface)return
+  game=match;selected=defaultSelection(match)
+  if(!training){
+    write('played','1')
+    if(match.round>=4)knowBasics()
+  }
   history=[];turnAt=match.nextEvent
   if(mode==='resume')restoreView(match)
   if(match.winner!==null)history=['result']
@@ -532,25 +624,80 @@ async function start(match:Game,mode:'new'|'resume'|'rematch'|'lesson'='new',cur
   if(mode!=='resume')announce(tr('Экспедиция началась','Expedition started'))
 }
 function newMatch(){
-  const options:GameOptions={...setup,seed:setup.seed.trim()||undefined}
-  remember()
-  void start(newGame(options))
+  if(game||shore||state())return
+  setup.seed='';factionList=false
+  void start(newGame({...setup,seed:undefined}),'shore')
 }
-function rematch(){
-  const match=g()
-  const p=match.players[0]
-  const first=match.players.filter(a=>a.id!==match.winner).reduce((low,a)=>a.xp<low.xp?a:low).id
-  const params:GameOptions={players:match.players.length as 2|3|4,first,difficulty:match.difficulty,faction:p.faction,side:p.side,offset:p.side==='north'||p.side==='south'?p.gate%10:Math.floor(p.gate/10)}
-  void start(newGame(params),'rematch')
+function positionCamp(place?:Berth,keyboard=false){
+  if(!place||!shore||state())return
+  const proposed=stageCamps(shore.match,place)
+  if(keyboard)surface?.clearHover()
+  if(proposed===shore.match)return
+  shore.match=proposed
+  surface?.update(proposed)
+  const p=proposed.players[0]
+  if(keyboard)surface?.track(p.gate)
+  sound.fx('click')
+  renderScreen()
+  announce(tr('Лагерь','Camp')+' · '+label(p.side)+' · '+coord(p.gate))
+}
+function editMatch(){
+  if(!shore||shore.previous||state())return
+  editing={...setup}
+  const {match}=shore
+  Object.assign(setup,{seed:match.seed,...berth(match.players[0])})
+  factionList=false
+  open('setup')
+}
+function changeMatch(){
+  if(!shore||!editing||state()!=='setup')return
+  const match=newGame({...setup,seed:setup.seed.trim()||undefined})
+  const mount=match.players.length!==shore.match.players.length
+  editing=undefined;factionList=false
+  if(mount){void start(match,'shore');return}
+  shore.match=match
+  surface?.update(match)
+  close()
+  renderScreen()
+}
+function land(confirmed=false){
+  if(!shore||!surface||state()!==(confirmed?'replace':undefined))return
+  if(saved&&!confirmed){open('replace');return}
+  const {match,previous}=shore
+  const me=match.players[0]
+  const options={...islandOptions(match,true),first:previous?match.first:undefined}
+  // All camp entrances are now known. Only this deal can be played or saved.
+  const final=newGame(options)
+  if(!previous){
+    Object.assign(setup,berth(me),{seed:''})
+    remember()
+  }
+  shore=undefined;history=[];overlayFocus=undefined
+  surface.clearHover();surface.camera(0);surface.update(final)
+  sound.fx('start')
+  enter(final,previous?'rematch':'new')
+}
+function leaveCoast(){
+  if(!shore||state())return
+  if(shore.previous)void start(shore.previous,'resume')
+  else {toMenu();screen.querySelector<HTMLButtonElement>('[data-act=new]')?.focus({preventScroll:true})}
+}
+function rematch(sameIsland=false){
+  if(!sessionOver()||state()!=='result')return
+  const match=newGame(islandOptions(g(),sameIsland))
+  if(sameIsland)void start(match,'rematch')
+  else void start(match,'shore',null,g())
 }
 function scheduleBot(){
   clearTimeout(botTimer)
   if(!game||run||busy||isHuman()||sessionOver()||state()||document.hidden)return
-  const pause=game.pending?365:game.actions===3?815:655
+  const position=game
+  const request=botAction(position)
+  const pause=botDelay(position,request)
   botTimer=window.setTimeout(()=>{
-    if(!game||busy||isHuman()||sessionOver()||state()||document.hidden)return
-    apply(botAction(game),true)
-  },Math.max(58,(prefs.motion?pause:240)/(spectating?6:prefs.speed)))
+    if(game!==position||run||busy||isHuman()||sessionOver()||state()||document.hidden)return
+    apply(request,true)
+  },Math.max(48,(prefs.motion?pause:Math.min(190,pause))/(spectating?6:prefs.speed)))
 }
 function frame(m?:Modal){
   // If the player opened Pause during movement, place the next decision
@@ -578,7 +725,10 @@ function showSummary(events:GameEvent[],match:Game,bot:boolean){
     if(money)text=resourceMessage(money)
     else text=tr('Ваш ход','Your turn')
   }
-  if(!bot&&meaningful.type==='move')return
+  if(meaningful.type==='move'){
+    if(bot)announce(names(meaningful.player)+' · '+text)
+    return
+  }
   const line=`${avatar(meaningful.player)} <span>${text}</span>`
   if((bot||!['reveal','peek','build','blocked','wait'].includes(meaningful.type))&&!(meaningful.type==='turn'&&!meaningful.player))
     setBanner(line,bot&&match.active!==0?Math.max(620,1400/prefs.speed):1610)
@@ -588,6 +738,7 @@ function cursor():Resume|null{
   // Once launched, a die is committed. Loading the save shows its result
   // instead of offering a second apparent throw.
   if(history.includes('opening'))return {type:'opening',index:openingIndex,settled:phase!=='ready'}
+  if(run?.trail)return null
   if(run)return {type:'turn',request:run.request,index:beatIndex,settled:phase!=='ready'}
   return null
 }
@@ -606,6 +757,9 @@ function acceptPosition(match:Game,events:GameEvent[]){
     clearTimeout(bannerTimer);banner=''
   }
   if(events.some(e=>e.player===0&&e.type==='turn')){
+    if(training)selected=lessonLeader(match)??selected
+    if(match.round===4)knowBasics()
+    showRecap=!training
     recent=[...new Set(match.log.flatMap(e=>e.id>=turnAt&&e.player!==0&&e.tile!==undefined&&['reveal','build','destroy','idol'].includes(e.type)?[e.tile]:[]))]
     turnAt=match.nextEvent
   }
@@ -704,6 +858,8 @@ function recentEffects(beats:Beat[]){
 }
 function tempo(){
   if(!run)return 1
+  if(run.trail)return 1.85
+  if(run.request.type==='move'&&run.previous.active===0&&reversible(run))return 1.5
   return (beat()?.before.active??run.previous.active)!==0?spectating?6:prefs.speed:1
 }
 function present(index:number,already=false,resuming=false){
@@ -720,7 +876,8 @@ function present(index:number,already=false,resuming=false){
     updateBoard(b.after,resuming?[]:b.events,tempo())
     if(autoCast&&nextBeat()&&throwsDice(nextBeat()!)){present(index+1);return}
     if(!resuming&&finishOnBoard())return
-    if(nextBeat())checkpoint()
+    if(run.trail){if(index===0)cache(run.final)}
+    else if(nextBeat())checkpoint()
     else cache(b.after)
     frame()
     if(!resuming){
@@ -880,20 +1037,59 @@ function advance(){
     present(beatIndex+1)
   }else if(!finishOnBoard())release()
 }
-function apply(action:Action,bot=false,confirmed=false){
+function apply(action:Action,bot=false,confirmed=false,destination?:number){
   if(!game||busy||run||sessionOver()||(!bot&&!isHuman()))return
   if(!bot)byId('notices').querySelector('.guidance')?.remove()
   if(training&&!bot&&!accepts(instruction(game,selected),action))return
-  try {run=sequence(game,action)}catch(e){
+  if(casting&&(!['free','encounter'].includes(state())||bot))return
+  try {
+    if(destination!==undefined){
+      if(state()!=='inspect'||destination!==inspecting||!inspectedPath())return
+      run=march(game,selected,destination)??null
+      if(!run)return
+    }else run=sequence(decision(),action)
+  }catch(e){
     console.error('Rejected action',e);notify(tr('Сейчас это действие недоступно','That action is unavailable'),'warning')
     return
   }
+  casting=null
+  if(!training&&!bot&&(run.trail||reversible(run)))orders.push({match:game,selected,turnAt,recent,showRecap,action})
+  else orders.length=0
   clearTimeout(botTimer)
   history=[];folded=false;candidate=-1;peeking=false;pointing=highlighted=null;exchangeIndex=-1
   lastEffects=[]
   autoCast=confirmed
-  if(!bot){recent=[];turnAt=game.nextEvent}
+  if(!bot&&!game.pending){recent=[];turnAt=game.nextEvent;showRecap=false}
   present(0)
+}
+function planSpell(){
+  if(!isHuman()||busy||run||state()||training||peeking)return
+  const p=g().players[0]
+  if(!p.faction||p.spellUsed)return
+  // Warriors draw from the deck. Never resolve a random card on preview.
+  if(p.faction==='warriors'||!actions().some(a=>a.type==='spell'))return open('spell')
+  const proposal=step(g(),{type:'spell'})
+  if(!proposal.pending||proposal.pending.source!==p.faction)return open('spell')
+  casting=proposal
+  exchangeIndex=candidate=-1
+  if(p.faction==='builders'){
+    site=firstSite(proposal,selected,true);open('free',true)
+  }else{
+    if(choices().length===1&&choices()[0]?.type==='expedite')candidate=0
+    open('encounter',true)
+  }
+}
+function undo(){
+  if(!isHuman()||state()||run||busy||training||peeking||game?.pending)return
+  const old=orders.pop()
+  if(!old)return
+  stopTimers();clearTransfers();surface?.clearHover()
+  byId('signals').replaceChildren();byId('notices').replaceChildren()
+  pointing=highlighted=null;banner='';lastEffects=[]
+  selected=old.selected;turnAt=old.turnAt;recent=old.recent;showRecap=old.showRecap
+  updateBoard(old.match);cache(old.match);frame()
+  if(old.action.type==='move'&&unit())surface?.track(unit()!.pos)
+  announce(tr('Действие отменено','Action undone'))
 }
 function endTurn(force=false){
   if(!isHuman()||busy||g().pending)return
@@ -905,7 +1101,7 @@ function endTurn(force=false){
 function select(id:number,moveCamera=true){
   if(!game||!game.players[0].units.some(u=>u.id===id)||peeking)return
   if(training&&!instruction(game,selected).units.includes(id))return
-  selected=id;pointing=null
+  selected=id;pointing=highlighted=null;surface?.clearHover()
   saveView()
   sound.fx('select')
   renderScreen()
@@ -932,11 +1128,11 @@ function contextualClick(hit:Hit,check=false){
   const opts=choices()
   if(v==='build'||v==='free'){
     if(training&&i!==84)return
-    if(v==='free'?opts.some(a=>a.type==='freeBuild'&&a.tile===i):game.players[0].units.some(u=>u.pos===i)){
+    if(buildSlots(decision(),v==='free').includes(i)){
       site=i;folded=false;candidate=-1;renderOverlay();return
     }
   }
-  if(v==='encounter'&&game.pending){
+  if(v==='encounter'&&decision().pending){
     const find=opts.findIndex(a=>{
       if(a.type==='destroy'||a.type==='freeBuild')return a.tile===i
       if(a.type!=='return'&&a.type!=='expedite')return false
@@ -957,6 +1153,10 @@ function contextualClick(hit:Hit,check=false){
   inspect(i)
 }
 function fieldClick(hit:Hit,check=false){
+  if(shore&&!state()){
+    if(!check)positionCamp(pickBerth(shore.match.players[0],hit.tile,hit.side))
+    return
+  }
   if(!game)return
   if(state()){contextualClick(hit,check);return}
   if(busy||run)return
@@ -982,30 +1182,20 @@ function fieldClick(hit:Hit,check=false){
     else notify(tr('Выберите ещё не открытую клетку','Choose a hidden tile'),'eye')
     return
   }
-  if(hit.unit&&hit.unit!==selected){select(hit.unit,false);return}
-  if(isHuman()&&moveAction(i)){
-    if(touchDown&&prefs.tips&&unit()?.wait===0&&moveAction(i)){
-      const before=forecast(game),after=forecast(game,moveAction(i)!)
-      if(RESOURCES.some(k=>after.gross[k]<before.gross[k])&&visibleKind(game,i)!=='idol')return inspect(i)
-    }
-    tryMove(i);return
+  const intent=tileIntent(game,selected,i,moveAction(i),touchDown&&prefs.tips)
+  switch(intent.what){
+    case 'move':return tryMove(i)
+    case 'select':return select(intent.id,false)
+    case 'inspect':return inspect(i)
+    case 'camp':return open('camp')
   }
-  const occupants=game.players[0].units.filter(u=>u.pos===i)
-  if(occupants.length){
-    const idx=occupants.findIndex(u=>u.id===selected)
-    if(occupants.length>1||idx<0)select(occupants[(idx+1)%occupants.length].id,false)
-    else inspect(i)
-    return
-  }
-  if(i===100){open('camp');return}
-  if(game.tiles[i]?.open||visibleKind(game,i)||i>=100){inspect(i);return}
   if(!isHuman())return
   sound.fx('refuse')
   notify(game.actions===0?tr('Нет действий. Завершите ход.','No actions. End your turn.'):tr('Можно шагнуть на соседнюю подсвеченную клетку.','Move to a highlighted neighbour.'),'step')
 }
 function download(){
   if(!game)return
-  const url=URL.createObjectURL(new Blob([pack(run?.previous??game,cursor())],{type:'application/json'}))
+  const url=URL.createObjectURL(new Blob([pack(run?.trail?run.final:run?.previous??game,cursor())],{type:'application/json'}))
   const a=document.createElement('a');a.href=url;a.download='Litolurk-'+game.round+'.json';a.click()
   window.setTimeout(()=>URL.revokeObjectURL(url),4000)
 }
@@ -1036,19 +1226,22 @@ function action(act:string){
   if(!['unit','mute','apply','close','ack','save','start','roll','skipRoll','initiative','advance'].includes(cmd))sound.fx('click')
   if(starting)return
   switch(cmd){
-    case 'new': setup.seed='';factionList=false;open('setup');return
+    case 'new':newMatch();return
+    case 'setup':editMatch();return
+    case 'land':land();return
+    case 'replace':land(true);return
+    case 'return':leaveCoast();return
     case 'learn':if(!game)void start(newGame(lessonOptions),'lesson');return
     case 'keep':
       if(training&&game&&state()==='taught'){
-        training=false;history=[];cache(game,true);renderOverlay();renderScreen()
-        if(hasSaved)notify(tr('Теперь вы играете самостоятельно','The expedition is yours'),'compass')
+        training=false;history=[];write('played','1');cache(game,true);renderOverlay();renderScreen()
       }
       return
     case 'continue':if(saved)void start(saved,'resume',savedCursor);return
     case 'roll':beginRoll();return
     case 'skipRoll':skipCast();return
     case 'initiative':case 'advance':advance();return
-    case 'fold':folded=!folded;renderOverlay(true);return
+    case 'fold':foldPanel();return
     case 'supply':open('supply');return
     case 'deck':deck=param==='blessing'?'blessing':'decay';sound.fx('page');open('deck');return
     case 'locate':inspect(n);return
@@ -1060,8 +1253,9 @@ function action(act:string){
       if(tile!==null&&tile!==undefined)surface?.track(tile,true)
       break
     }
-    case 'start':sound.fx('start');newMatch();return
+    case 'start':changeMatch();return
     case 'rematch':rematch();return
+    case 'retry':rematch(true);return
     case 'results':if(sessionOver())open('result',true);return
     case 'review':if(sessionOver()){history=[];banner='';renderScreen();renderOverlay()}return
     case 'quit':toMenu();return
@@ -1070,8 +1264,15 @@ function action(act:string){
     case 'guide':guideTab=Number.isFinite(n)?n:0;sound.fx(Number.isFinite(n)?'page':'book');open('guide');return
     case 'about':open('about');return
     case 'settings':open('settings');return
-    case 'journal':recent=[];saveView();renderScreen();sound.fx('page');open('journal');return
-    case 'pause':open(sessionOver()&&!run?'result':'pause');return
+    case 'journal':{
+      if(!game||history.includes('opening'))return
+      // Preserve the actual log launcher even when it disappears with a recap.
+      const source=rememberFocus(screen)
+      recent=[];showRecap=false;saveView();renderScreen()
+      if(source?.act==='journal'&&!state())focusAgain(screen,{act:'journal',index:0})
+      sound.fx('page');open('journal');return
+    }
+    case 'pause':open('pause');return
     case 'scoreboard':open('scoreboard');return
     case 'save':sound.fx('book');download();return
     case 'load':readSave();return
@@ -1081,8 +1282,6 @@ function action(act:string){
     case 'classic':factionList=false;setup.faction=null;break
     case 'factions':factionList=!factionList;setup.faction??='explorers';break
     case 'faction':factionList=false;setup.faction=param as Faction;break
-    case 'side':setup.side=param as Side;break
-    case 'offset':setup.offset=n;break
     case 'random':setup.seed=Math.floor(Math.random()*2**32).toString(36);break
     case 'full':
       if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})
@@ -1093,24 +1292,29 @@ function action(act:string){
     case 'q':prefs.quality=param as 'auto'|'high'|'low';applyPrefs();surface?.prefs();break
     case 'mute':prefs.muted=!prefs.muted;applyPrefs();sound.fx('click');renderScreen();break
     case 'motion':case 'tips':case 'confirmEnd':case 'quickRolls':
+      if(cmd==='tips'&&!prefs.tips)knowBasics(false)
       prefs[cmd]=!prefs[cmd];applyPrefs();renderScreen();break
     case 'tipsOff':prefs.tips=false;applyPrefs();renderScreen();return
     case 'speed':prefs.speed=n as 1|2|4;applyPrefs();renderScreen();break
     case 'cycleSpeed':prefs.speed=prefs.speed===1?2:prefs.speed===2?4:1;applyPrefs();renderScreen();if(run)drive();else scheduleBot();return
     case 'unit':select(n);return
-    case 'select':close();select(n);return
+    // Choosing an explorer is often followed by a step on the very next
+    // frame. Resolve the map bounds with the new HUD before accepting it.
+    case 'select':close();select(n);surface?.resize(true);return
     case 'walk':close();tryMove(n);return
+    case 'march':apply({type:'move',unit:selected,to:n},false,false,n);return
+    case 'undo':undo();return
+    case 'construct':site=n;open('build',true);return
     case 'end':endTurn();return
     case 'endNow':endTurn(true);return
     case 'camp':if(!busy){if(state()==='research')close();else open('camp')}return
     case 'build':if(!busy){site=training?84:firstSite(g(),selected);open('build')}return
     case 'site':site=n;candidate=-1;surface?.track(site,true);renderOverlay();return
-    case 'spell':if(!busy)open('spell');return
-    case 'research':payment=defaultPayment(g());open('research');return
-    case 'payUp':case 'payDown':payment[param as keyof Resources]+=cmd==='payUp'?1:-1;break
+    case 'spell':planSpell();return
+    case 'research':payment={pay:defaultPayment(g())};open('research');return
     case 'risk':{const a=moveAction(n);if(a)apply(a,false,!unit()?.wait);return}
     case 'ack':sound.fx('close');advance();return
-    case 'peek':peeking=true;history=[];renderOverlay();renderScreen();return
+    case 'peek':peeking=true;history=[];underlays.clear();renderOverlay();renderScreen();surface?.resize(true);return
     case 'backPeek':peeking=false;open('encounter');renderScreen();return
     case 'backFree':close();return
     case 'free':site=firstSite(g(),selected,true);open('free',true);return
@@ -1123,10 +1327,16 @@ function action(act:string){
   renderOverlay(true)
 }
 function keyEvent(e:KeyboardEvent){
-  if(e.ctrlKey||e.altKey||e.metaKey||starting)return
+  if(starting||e.altKey)return
   const el=e.target as HTMLElement
   const input=el instanceof HTMLInputElement
   const key=e.code.startsWith('Key')?e.code.slice(3).toLowerCase():e.key.toLowerCase()
+  if(!input&&key==='z'&&!e.shiftKey&&game&&!state()&&orders.length){
+    e.preventDefault()
+    if(!e.repeat)action('undo')
+    return
+  }
+  if(e.ctrlKey||e.metaKey)return
   if(!input&&e.repeat&&(e.key==='Enter'||e.code==='Space'||e.code.startsWith('Key'))){e.preventDefault();return}
   if(state()==='encounter'&&['Enter',' ','Escape'].includes(e.key)&&
     (e.key==='Escape'||el.classList.contains('show-card'))&&skipDeal()){
@@ -1136,16 +1346,35 @@ function keyEvent(e:KeyboardEvent){
     if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();release()}
     return
   }
+  if(shore&&!state()){
+    if(e.key==='Escape'){e.preventDefault();leaveCoast();return}
+    if(e.key.startsWith('Arrow')){
+      e.preventDefault()
+      if(el instanceof HTMLButtonElement)el.blur()
+      positionCamp(arrowBerth(shore.match.players[0],e.key),true)
+    }else if((e.key==='Enter'||e.code==='Space')&&!(el instanceof HTMLButtonElement)){
+      e.preventDefault();land()
+    }else if(e.key==='0')surface?.camera(0)
+    else if(e.key==='+'||e.key==='=')surface?.camera(1)
+    else if(e.key==='-')surface?.camera(-1)
+    return
+  }
   if(e.key==='Escape'){
     e.preventDefault()
+    if(state()==='setup'&&factionList){
+      factionList=false;renderOverlay(true);overlay.querySelector<HTMLButtonElement>('[data-act=factions]')?.focus();return
+    }
     if(state()){
       if((state()==='opening'||state()==='throw')&&!folded)action('pause')
-      else if(state()==='encounter'&&!game?.pending&&!folded)action('ack')
+      else if(state()==='encounter'&&!casting&&!game?.pending&&!folded)action('ack')
       else close()
     }else if(peeking){peeking=false;open('encounter');renderScreen()}
     else if(pointing!==null){pointing=highlighted=null;hideTip();if(game)highlightForecast(game,null);setSelection()}
-    else if(game)open(sessionOver()?'result':'pause')
+    else if(game)open('pause')
     return
+  }
+  if(!input&&((key==='p'&&state()==='pause')||(key==='h'&&state()==='guide')||(key==='j'&&state()==='journal'))){
+    e.preventDefault();close();return
   }
   if(key==='p'&&game&&!input&&(isDock(state())||state()==='opening')){e.preventDefault();action('pause');return}
   if((e.code==='Space'||e.key==='Enter')&&!input&&!e.repeat&&['opening','throw'].includes(state())&&!folded){
@@ -1169,6 +1398,9 @@ function keyEvent(e:KeyboardEvent){
   }
   if(input||!game)return
   if(isDock(state())){
+    if(!run&&((key==='b'&&state()==='build')||(key==='c'&&state()==='camp')||(key==='i'&&state()==='supply')||(key==='f'&&(state()==='spell'||casting&&['free','encounter'].includes(state()))))){
+      e.preventDefault();close();return
+    }
     if(el.closest('.scrollable')&&e.key.startsWith('Arrow'))return
     if(e.key==='0')surface?.camera(0)
     if(e.key==='+'||e.key==='=')surface?.camera(1)
@@ -1180,7 +1412,8 @@ function keyEvent(e:KeyboardEvent){
   if(!run&&!busy&&!peeking){
     const shortcut:Record<string,string>={b:'build',c:'camp',f:'spell',j:'journal',i:'supply',h:'guide'}
     const target=shortcut[key]
-    if(target&&screen.querySelector('button[data-act="'+target+'"]:not(:disabled)')){
+    const planning=isHuman()&&!training&&!game.pending&&(target==='build'||target==='spell')
+    if(target==='guide'||target==='journal'||planning||target&&screen.querySelector<HTMLButtonElement>('button[data-act="'+target+'"]:not(:disabled)')?.offsetWidth){
       e.preventDefault();action(target);return
     }
   }
@@ -1197,10 +1430,13 @@ function keyEvent(e:KeyboardEvent){
   if(e.key==='+'||e.key==='=')surface?.camera(1)
   if(e.key==='-')surface?.camera(-1)
   if(e.key==='Enter'&&pointing!==null){
-    e.preventDefault();fieldClick({tile:pointing},e.shiftKey);pointing=highlighted=null;setSelection();return
+    e.preventDefault()
+    const tile=pointing
+    touchDown=false;pointing=highlighted=null;leaveMap()
+    fieldClick({tile},e.shiftKey);setSelection();return
   }
   if(e.key.startsWith('Arrow')&&unit()){
-    if(el instanceof HTMLButtonElement&&el.matches(':focus-visible')&&isDock(state()))return
+    if(el instanceof HTMLButtonElement&&el.matches(':focus-visible')&&isDock(state())&&!folded)return
     e.preventDefault()
     const p0=xy(game,pointing??unit()!.pos)
     const x=p0.x+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)
@@ -1209,12 +1445,13 @@ function keyEvent(e:KeyboardEvent){
       const pt=xy(game,i)
       if(pt.x===x&&pt.z===z){
         if(el instanceof HTMLButtonElement)el.blur()
+        touchDown=false;surface?.clearHover();hideTip()
         pointing=i;highlighted=i;surface?.track(i);setSelection()
         const pt=surface?.point(i)
-        const move=!state()?moveAction(i):undefined
-        if(pt&&move?.type==='move'){
-          highlightForecast(game,move)
-          if(prefs.tips)tooltip(pt.x,pt.y,stepTip(game,move),'key-'+i,0)
+        const suggestion=previewMove(i),move=suggestion?.move
+        highlightForecast(game,move??null,suggestion?.steps)
+        if(pt&&move){
+          if(prefs.tips)tooltip(pt.x,pt.y,stepTip(game,move,suggestion?.steps),'key-'+i,0)
         }else if(pt&&prefs.tips)tooltip(pt.x,pt.y,info(game,i),'key-'+i,0)
         announce(coord(i)+' '+tileName(i>=100?'camp':visibleKind(game,i),i))
         break
@@ -1224,13 +1461,15 @@ function keyEvent(e:KeyboardEvent){
 }
 async function boot(){
   applyPrefs();initCover();sound.init()
+  const releaseCursor=()=>{
+    if(pointing===null)return
+    pointing=highlighted=null;leaveMap();setSelection()
+  }
   window.addEventListener('pointerdown',e=>{
-    touchDown=e.pointerType==='touch';ignoreLift=false
-    if(pointing!==null){
-      pointing=highlighted=null;hideTip()
-      if(game)highlightForecast(game,null)
-      setSelection()
-    }
+    touchDown=e.pointerType==='touch';ignoreLift=false;releaseCursor()
+  },true)
+  window.addEventListener('pointermove',e=>{
+    if(e.pointerType==='mouse'&&(e.movementX||e.movementY))releaseCursor()
   },true)
   root.addEventListener('click',e=>{
     if(ignoreLift&&e.detail>0){ignoreLift=false;e.preventDefault();e.stopImmediatePropagation()}
@@ -1264,7 +1503,8 @@ async function boot(){
   root.addEventListener('input',e=>{
     const input=e.target as HTMLInputElement
     if(input.id==='seed'){setup.seed=input.value;return}
-    if(input.id==='trade-count'&&game){exchangeIndex=changeTradeAmount(game,exchangeIndex,input);return}
+    if(input.dataset.pay&&game&&state()==='research'){payment=changePayment(game,payment,input);return}
+    if(input.id==='trade-count'&&game){exchangeIndex=changeTradeAmount(decision(),exchangeIndex,input);return}
     const k=input.dataset.range as 'music'|'sounds'|'ambience'
     if(k){
       prefs[k]=Number(input.value)
@@ -1286,7 +1526,7 @@ async function boot(){
     if('restored' in details.dataset){delete details.dataset.restored;return}
     if(details.open)details.scrollIntoView({block:'nearest',inline:'nearest'})
   },true)
-  document.addEventListener('fullscreenchange',()=>{renderScreen();surface?.resize()})
+  document.addEventListener('fullscreenchange',()=>{renderScreen();surface?.resize();if(state()==='settings')renderOverlay(true)})
   document.addEventListener('visibilitychange',()=>{
     scheduleBot()
     if(document.hidden){holdCast();if(phase==='rolling'){disposeCast();disposeRival()}}
@@ -1319,7 +1559,7 @@ async function boot(){
     const exit=e.type.endsWith('out')
     if(exit&&(!button||button!==previewOwner||pointer&&(viaFocus||e.relatedTarget instanceof Node&&button.contains(e.relatedTarget))))return
     const [cmd,key]=(button?.dataset.act||'').split('-')
-    const eligible=!exit&&button&&!button.hasAttribute('disabled')&&['apply','choose','unit','site','locate','risk'].includes(cmd)
+    const eligible=!exit&&button&&!button.hasAttribute('disabled')&&['apply','choose','unit','select','site','locate','risk','walk'].includes(cmd)
     const next=eligible?button:null
     if(next)viaFocus=!pointer
     if(next===previewOwner)return
@@ -1329,10 +1569,10 @@ async function boot(){
       if(wasVisible){highlighted=null;highlightForecast(game,null);setSelection()}
       return
     }
-    const option=cmd==='apply'||cmd==='choose'?choices()[Number(key)]:cmd==='risk'?moveAction(Number(key)):null
-    const id=cmd==='unit'?Number(key):option&&'unit' in option?option.unit:0
-    highlighted=cmd==='site'||cmd==='locate'||cmd==='risk'?Number(key):id?game.players[0].units.find(u=>u.id===id)?.pos??null:option&&'tile' in option?option.tile:null
-    highlightForecast(game,option||null)
+    const option=cmd==='apply'||cmd==='choose'?choices()[Number(key)]:cmd==='risk'||cmd==='walk'?moveAction(Number(key)):null
+    const id=cmd==='unit'||cmd==='select'?Number(key):option&&'unit' in option?option.unit:0
+    highlighted=cmd==='site'||cmd==='locate'||cmd==='risk'||cmd==='walk'?Number(key):id?game.players[0].units.find(u=>u.id===id)?.pos??null:option&&'tile' in option?option.tile:null
+    highlightForecast(decision(),option||null)
     setSelection()
   }
   for(const event of ['pointermove','pointerout','focusin','focusout'])root.addEventListener(event,preview)
@@ -1356,8 +1596,8 @@ async function boot(){
   }
   root.dataset.ready='true'
   if(location.search.includes('qa=1'))Object.assign(window,{litolurk:{
-    get game(){return game}, get busy(){return busy}, get saved(){return saved},get selected(){return selected},
-    get view(){return state()},get phase(){return phase},get current(){return beat()?.kind},get folded(){return folded},get ready(){return !starting}, get face(){return surface?.mode},
+    get game(){return game},get landing(){return shore?.match},get proposal(){return casting}, get busy(){return busy}, get saved(){return saved},get selected(){return selected},
+    get view(){return state()||(shore?'landing':undefined)},get phase(){return phase},get current(){return beat()?.kind},get folded(){return folded},get ready(){return !starting}, get face(){return surface?.mode},
     stats:()=>surface?.stats(), point:(i:number)=>surface?.point(i), actions,
     play:(i:number)=>apply(choices()[i]), auto:()=>apply(botAction(g()),false),
     start:(o:GameOptions)=>start(newGame(o),'resume'),load:(text:string)=>{const a=unpack(text);return start(a.game,'resume',a.resume)},

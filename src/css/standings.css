@@ -1,0 +1,58 @@
+/* Portraits open the full standings. On a compact board the only numbers
+   beside them are a near-winning score and/or a second idol. */
+.hud .rivals{gap:8px}
+.hud .opp{gap:4px}
+.hud .opp.threat{background:#102039bb;padding-left:6px}
+.hud .opp-data{display:none;align-items:flex-end;min-width:0}
+.hud .opp-data>b,.hud .rival-score{display:none}
+.hud .opp.threat .opp-data{display:flex}
+.hud .rival-tally{display:flex;flex-direction:column;align-items:center;gap:1px}
+.hud .rival-score{line-height:1;align-items:center;justify-content:center;white-space:nowrap;gap:1px;font-size:15px}
+.hud .rival-score .pic{width:1.12em;height:1.12em;object-fit:contain}
+.hud .rival-score[data-score="idol-2"] .pic{width:.92em;height:.92em;margin:0 .1em}
+.hud .rival-score.close-goal{display:inline-flex;color:var(--sun)}
+.hud .opp.threat:not(.acting) .avatar{box-shadow:0 0 0 1px #ffdc93,0 1px 7px #f49b4e80}
+.hud .opp .rival-out{
+  position:absolute;right:0;bottom:0;background:#101d39;
+  border-radius:50%;width:18px;height:18px;padding:2px;color:white
+}
+/* In a short landscape window the portraits stay in their own margin. */
+@media(max-height:469px) and (min-aspect-ratio:27/25){
+  .hud .rivals{align-items:flex-end;gap:5px}
+  .hud .rival-score{font-size:14px}
+}
+/* Above the board, share a row with the menu. Leave the round and the
+   bottom edge of the production counters clear, even with three rivals. */
+@media(max-width:599px) and (min-height:470px),(max-width:599px) and (aspect-ratio<27/25){
+  .hud .rivals{
+    --slot:calc(var(--rival) + 4px);top:var(--hud-top);right:calc(var(--hud-right) + var(--tool) + 3px);
+    gap:2px;align-items:flex-start
+  }
+  .hud .rivals:has(.opp:nth-child(3)){
+    --slot:min(var(--rival) + 4px,(100vw - var(--hud-left) - var(--hud-right) - var(--profile) - var(--tool) - 10px)/3)
+  }
+  .hud .rivals .opp{
+    flex-direction:column-reverse;justify-content:flex-end;gap:2px;
+    width:var(--slot);min-height:var(--tool);padding:2px 0;background:none
+  }
+  .hud .opp .avatar{width:min(var(--rival),var(--slot) - 2px);height:auto;aspect-ratio:1}
+  .hud .opp.acting:after{top:0;right:calc(50% - 4px);bottom:auto}
+  .hud .rival-tally{
+    background:#101f39de;box-shadow:0 1px 4px #08152980;min-width:var(--slot);
+    padding-block:2px;gap:2px;border-radius:9px
+  }
+  .hud .rival-score.close-goal{font-size:clamp(12px,var(--slot) * .39,15px);gap:0}
+  .hud .rival-score .pic{width:min(1.1em,var(--slot) - 1.2em)}
+}
+/* On a wide board show every non-zero score. Highlight only the goal
+   within reach. The other score stays readable in the ordinary colour. */
+@media(min-width:880px) and (min-height:470px) and (min-aspect-ratio:5/3),
+      (min-width:1040px) and (min-height:580px) and (min-aspect-ratio:3/2){
+  .hud .rivals{flex-direction:column;align-items:flex-end;gap:9px}
+  .hud .rivals .opp{gap:8px;padding:2px 2px 2px 6px;background:none}
+  .hud .opp-data{display:flex;flex-direction:column;gap:3px}
+  .hud .rivals .opp-data>b{display:block;color:var(--cream);font-size:17px;line-height:1.08}
+  .hud .rival-tally{flex-direction:row;gap:5px}
+  .hud .rival-score{display:inline-flex;font-size:17px}
+  .hud .rival-score.close-goal{padding:1px 3px;border-radius:12px;background:#101f39ed}
+}

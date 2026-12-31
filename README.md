@@ -1,32 +1,43 @@
 # Литолурк · Litolurk
 
-Игра на русском и английском языках об экспедиции на меняющийся остров. Высаживайтесь на берег, распределяйте три действия между исследователями и решайте, когда рисковать припасами ради боя с идолом.
+Откройте ссылку в разделе **About** репозитория, чтобы сыграть в браузере. Игра доступна на русском и английском языках.
 
-Откройте игру в разделе **About** и выберите **Обучение**. Для победы наберите 20 опыта, высвободите три идола или останьтесь последним отрядом. Против вас играют от одного до трёх ботов.
+Ведите экспедицию по острову. У отряда три общих действия на ход. Решайте, когда отправить исследователя за рудой, построить ферму или рискнуть припасами в бою с идолом. Для победы наберите 20 опыта, высвободите три идола или останьтесь последним отрядом.
+
+**Играть** открывает остров. Коснитесь подсвеченной клетки у воды или перетащите флажок. Повторное нажатие в углу меняет берег. Карандаш под заголовком открывает выбор соперников, фракции и кода острова. Можно начать с **Обучения** и продолжить ту же партию после трёх ходов.
 
 ![Четыре отряда на острове](media/island.png)
 
-Explore a shifting island in a turn-based expedition for one player and up to three computer rivals. Choose **EN → Tutorial** for three guided turns. The game works with touch, mouse and keyboard. It saves locally in your browser.
+Open the website in the repository’s **About** section to play in your browser.
+
+Lead an expedition against one to three computer rivals. Share three actions each turn between exploration, construction and combat. Reach 20 XP, release three idols, or be the last team standing.
+
+Choose **EN → Play**. Tap the coast or drag your flag. Tap a corner again to switch sides. The pencil opens team, difficulty and island options. For a guided start, try **Tutorial** and keep playing after the first three turns.
 
 ## Управление · Controls
 
 | | Русский | English |
 |---|---|---|
 | 1–5 | Выбрать исследователя | Select an explorer |
-| ← ↑ → ↓ · Enter | Выбрать клетку и шагнуть | Select a tile and step |
+| ← ↑ → ↓ · Enter | Выбрать место или клетку и подтвердить | Choose a landing spot or tile and confirm |
+| Shift+Enter | Осмотреть выбранную клетку | Inspect the highlighted tile |
+| Z · Ctrl+Z | Отменить безопасное действие | Undo a safe action |
+| Пробел · Space | Завершить ход или бросить кубики | End turn or roll dice |
+| B · C · F | Строительство, лагерь, заклинание | Build, camp, spell |
+| I · J · H | Запасы, журнал, правила | Supplies, log, field guide |
 | V | Свернуть или вернуть панель | Fold or restore a panel |
-| J | Хроника ходов | Turn history |
 | 0 | Показать весь остров | Reset the camera |
+| Esc | Назад или меню | Back or menu |
 
-Колесо или жест двумя пальцами меняет масштаб. Удерживайте клетку или нажмите правую кнопку мыши, чтобы осмотреть её. На странице `encounter.html` можно сразу попробовать бой с идолом воды. Эта страница не читает и не перезаписывает сохранение основной игры.
+Приближайте карту колёсиком или двумя пальцами. Удерживайте клетку или щёлкните правой кнопкой для осмотра. Выберите открытую клетку в нескольких шагах, чтобы увидеть безопасный маршрут и его цену. Такой путь можно отменить целиком. После открытия клетки, броска или вытягивания карты вернуться к предыдущему решению уже нельзя.
 
-Scroll or pinch to zoom. Long press or right-click a tile to inspect it. Open `encounter.html` on the same site for a playable encounter with the Water idol. The encounter stays in its own tab and leaves the main save untouched.
+Scroll or pinch to zoom. Long press or right-click a tile to inspect it. Select a revealed destination to see a safe route and its cost before committing. You can undo the entire walk during your turn. Revealing a tile, drawing a card or rolling dice locks in earlier actions.
 
-## Карты · Cards
+## Сохранение · Saves
 
-На странице `decks.html` можно рассмотреть все 17 карт. Выберите карту и нажмите на неё ещё раз, чтобы увидеть рубашку. Листайте карты стрелками или смахиванием. Число у печати показывает, сколько таких карт в начале партии.
+Игра сохраняется в браузере. В меню можно скачать партию, а на другом устройстве загрузить её через настройки. Пробный бой с идолом и галерея из 17 карт не затрагивают сохранение.
 
-Visit `decks.html` to browse all 17 designs. Select a card, then tap it to see the back. Swipe or use the arrow keys to browse. The number beside each seal gives the initial copy count.
+The game saves in your browser. Use the menu to download your game and Settings to load it on another device. The practice encounter and the gallery of 17 cards leave your main save untouched.
 
 ## Local build
 

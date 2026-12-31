@@ -6,7 +6,7 @@ type Label=TileKind|Card|Building|Faction|Side|Difficulty|'camp'|'unknown'|'xp'|
 const lex:Record<Label,Pair>={
   easy:['Новичок','Easy'],normal:['Знаток','Normal'],hard:['Мастер','Hard'],
   north:['Север','North'],south:['Юг','South'],west:['Запад','West'],east:['Восток','East'],
-  food:['Еда','Food'],ore:['Ископаемые','Ore'],wood:['Дерево','Wood'],xp:['Опыт','Experience'],
+  food:['Еда','Food'],ore:['Руда','Ore'],wood:['Дерево','Wood'],xp:['Опыт','Experience'],
   empty:['Поляна','Clearing'],obstacle:['Препятствие','Boulders'],spirit:['Душа стихии','Elemental spirit'],
   idol:['Идол','Idol'],village:['Деревня','Village'],magic:['Магическая область','Mystic spring'],
   fertility:['Кайрит плодородия','Kairite of plenty'],ruins:['Руины','Ruins'],burial:['Погребение','Burial ground'],
@@ -25,32 +25,36 @@ export function label(id:Label|null|undefined){
   const pair=lex[id||'unknown']
   return pair?.[prefs.language==='en'?1:0]||''
 }
-export const xpLabel=()=>tr('ОП','XP')
-export const apLabel=()=>tr('ОД','AP')
+export const xpLabel=()=>tr('опыта','XP')
+export function apLabel(n=0){
+  const count=Math.abs(n),last=count%10
+  const many=count%100>=11&&count%100<=14||last===0||last>=5
+  return tr(many?'действий':last===1?'действие':'действия','AP')
+}
 export const levelLabel=(n:number)=>tr('Ур. ','Lv. ')+n
 export const idolName=(i:number)=>[tr('Идол земли','Earth idol'),tr('Идол грозы','Storm idol'),tr('Идол огня','Fire idol'),tr('Идол воды','Water idol')][[33,36,63,66].indexOf(i)]||label('idol')
 export const tileName=(kind:TileKind|'camp'|null,i:number)=>kind==='idol'?idolName(i):label(kind)
-export const victory=(k:Victory|null)=>k==='xp'?tr('20 опыта экспедиции','20 expedition XP'):k==='idols'?tr('Высвобождены три идола','Three idols released'):tr('На острове осталась одна экспедиция','Last expedition standing')
+export const victory=(k:Victory|null)=>k==='xp'?tr('20 опыта','20 XP'):k==='idols'?tr('Высвобождены три идола','Three idols released'):tr('На острове осталась одна экспедиция','Last expedition standing')
 
 const tiles: Record<TileKind|'unknown'|'camp',Pair>={
-  unknown:['Шаг сюда откроет клетку. Препятствие остановит исследователя, но действие потратится.','Move here to uncover this tile. A boulder stops the explorer but still costs one action.'],
-  camp:['Здесь появляются исследователи. С острова в свой лагерь можно вернуться через клетку у входа.','New explorers appear here. Walk back into your camp through its entry tile.'],
-  empty:['Здесь можно построить любое здание. Для стройки нужен ваш исследователь.','You can put any building here while one of your explorers is on this tile.'],
-  obstacle:['Путь закрыт. Пройти может только фракция исследователей.','Impassable. Only the Explorers faction can cross boulders.'],
-  food:['+1 еды в начале хода, пока здесь стоит исследователь. Ферма даёт +2 без него.','An explorer here gathers 1 food per turn. A farm produces 2 without a worker.'],
-  wood:['+1 дерева в начале хода, пока здесь стоит исследователь. Лесопилка даёт +2 без него.','An explorer here gathers 1 wood per turn. A sawmill produces 2 without a worker.'],
-  ore:['+1 ископаемых в начале хода, пока здесь стоит исследователь. Шахта даёт +2 без него.','An explorer here gathers 1 ore per turn. A mine produces 2 without a worker.'],
-  spirit:['4–6 на кубике принесёт благоденствие. На 1–3 вас ждёт распад.','Roll 4–6 for a blessing. On 1–3, draw a decay card.'],
-  idol:['Отдайте по 5 каждого ресурса и наберите 9 или больше на двух кубиках с бонусами. Победа даёт благоденствие и 1–6 опыта. При неудаче исследователь погибнет и вы получите распад.','Pay 5 of each resource. Roll 9 or more on two dice including bonuses for a blessing and 1–6 XP. On failure you lose the explorer and draw a decay.'],
-  village:['4–6 принесёт благоденствие. При 1–3 жители подарят 5 единиц выбранного ресурса.','On 4–6, draw a blessing. On 1–3, the villagers give you 5 of any one resource.'],
-  magic:['Останьтесь на 3 хода. На 4–6 получите благоденствие, на 1–3 получите распад.','Stay for 3 turns. Roll 4–6 for a blessing or 1–3 for a decay.'],
-  fertility:['Останьтесь на 2 хода. На 4–6 получите по 1 каждого ресурса, на 1–3 получите распад.','Stay for 2 turns. Roll 4–6 to gain 1 of each resource or 1–3 for a decay.'],
-  ruins:['Останьтесь на 4 хода. На 4–6 получите 2 опыта, на 1–3 получите распад.','Stay for 4 turns. Roll 4–6 for 2 XP or 1–3 for a decay.'],
-  burial:['На 4–6 покиньте склеп невредимым. На 1–3 получите распад.','On 4–6, escape unharmed. On 1–3, draw a decay.'],
-  altar:['На 4–6 в лагерь придёт новый исследователь, если их меньше пяти. На 1–3 получите 5 единиц одного ресурса.','On 4–6, a new explorer joins your camp, up to 5. On 1–3, gain 5 of one resource.'],
-  rift:['На 4–6 исследователь пройдёт по краю. На 1–3 он погибнет.','Roll 4–6 to cross safely. On 1–3, the explorer falls into the rift.'],
-  lightning:['Сразу получите карту распада кайрита.','Immediately draw a kairite decay.'],
-  cache:['Сразу получите карту благоденствия кайрита.','Immediately draw a kairite blessing.']
+  unknown:['Шаг откроет клетку. Если путь преградят камни, действие всё равно потратится.','Step here to reveal the tile. The step costs an action even if boulders block you.'],
+  camp:['Здесь появляются новые исследователи. В лагерь можно вернуться через клетку у костра.','New explorers start here. Return to camp through the tile beside the fire.'],
+  empty:['Поставьте сюда исследователя, чтобы построить любое здание.','An explorer here can build any structure.'],
+  obstacle:['Только фракция «Исследователи» может пройти. Попытка шагнуть на скрытое препятствие стоит 1 действие.','Only the Explorers faction can cross. Finding boulders still costs 1 action.'],
+  food:['В начале хода +1 еды с исследователем или +2 с фермой.','At the start of your turn, an explorer gathers 1 food. A farm produces 2 on its own.'],
+  wood:['В начале хода +1 дерева с исследователем или +2 с лесопилкой.','At the start of your turn, an explorer gathers 1 wood. A sawmill produces 2 on its own.'],
+  ore:['В начале хода +1 руды с исследователем или +2 с шахтой.','At the start of your turn, an explorer gathers 1 ore. A mine produces 2 on its own.'],
+  spirit:['1–3 — распад. 4–6 — благоденствие.','1–3 — decay. 4–6 — blessing.'],
+  idol:['Бой стоит по 5 каждого ресурса, воинам по 4. Наберите 9+ на двух кубиках с бонусами. Победа даёт 1–6 опыта и благоденствие. Поражение или нехватка запасов — гибель и распад.','Pay 5 of each resource, or 4 as Warriors. Roll 9+ on two dice with bonuses for 1–6 XP and a blessing. On defeat or if you cannot pay, lose the explorer and draw decay.'],
+  village:['1–3 — до 5 единиц одного ресурса. 4–6 — благоденствие.','1–3 — up to 5 of one resource. 4–6 — blessing.'],
+  magic:['Ждите 3 хода. 1–3 — распад. 4–6 — благоденствие.','Wait 3 turns. 1–3 — decay. 4–6 — blessing.'],
+  fertility:['Ждите 2 хода. 1–3 — распад. 4–6 — по 1 каждого ресурса.','Wait 2 turns. 1–3 — decay. 4–6 — gain 1 of each resource.'],
+  ruins:['Ждите 4 хода. 1–3 — распад. 4–6 — 2 опыта.','Wait 4 turns. 1–3 — decay. 4–6 — gain 2 XP.'],
+  burial:['1–3 — распад. 4–6 — проход без потерь.','1–3 — decay. 4–6 — safe passage.'],
+  altar:['1–3 — до 5 единиц одного ресурса. 4–6 — новобранец в лагере, если в отряде меньше пяти.','1–3 — up to 5 of one resource. 4–6 — a new explorer at camp if you have fewer than five.'],
+  rift:['1–3 — гибель исследователя. 4–6 — проход без потерь.','1–3 — the explorer dies. 4–6 — safe passage.'],
+  lightning:['Сразу возьмите карту распада.','Draw a decay card immediately.'],
+  cache:['Сразу возьмите карту благоденствия.','Draw a blessing card immediately.']
 }
 export const tileRule=(id:TileKind|'camp'|null)=>tr(...tiles[id||'unknown'])
 const abilities: Record<Faction,[Pair,Pair]>={
@@ -62,36 +66,36 @@ const abilities: Record<Faction,[Pair,Pair]>={
 export const passive=(f:Faction)=>tr(...abilities[f][0])
 export const spell=(f:Faction)=>tr(...abilities[f][1])
 const buildings: Record<Building,Pair>={
-  farm:['На поляне даёт 1 еду за ход. На клетке еды даёт 2.','Produces 1 food each turn on a clearing, 2 on a food tile.'],
-  mine:['На поляне даёт 1 ископаемое за ход. На клетке ископаемых даёт 2.','Produces 1 ore each turn on a clearing, 2 on an ore tile.'],
-  sawmill:['На поляне даёт 1 дерево за ход. На клетке дерева даёт 2.','Produces 1 wood each turn on a clearing, 2 on a wood tile.'],
+  farm:['За ход +1 еды на поляне или +2 на клетке еды.','Produces 1 food per turn on a clearing or 2 on a food tile.'],
+  mine:['За ход +1 руды на поляне или +2 на клетке руды.','Produces 1 ore per turn on a clearing or 2 on an ore tile.'],
+  sawmill:['За ход +1 дерева на поляне или +2 на клетке дерева.','Produces 1 wood per turn on a clearing or 2 on a wood tile.'],
   academy:['Только на поляне. Сразу даёт 2 опыта.','Only on a clearing. Gain 2 XP immediately.']
 }
 export const buildingRule=(id:Building)=>tr(...buildings[id])
 
 const cards: Record<Card,[Pair,Pair]>={
-  diary:[['+1 к сумме кубиков в следующем бою с идолом. Отрывки складываются и сгорают после боя.','Add 1 to your next idol roll. Fragments stack and are spent after one fight.'],['Вымокшие страницы. Кто-то уже сражался с идолами.','The pages are soaked. Someone fought these idols before.']],
+  diary:[['+1 за каждый отрывок в следующем бою с идолом. Все отрывки сгорят даже без броска.','Each fragment adds 1 to your next idol roll. The fight uses them all, even if you cannot roll.'],['Вымокшие страницы. Кто-то уже сражался с идолами.','The pages are soaked. Someone fought these idols before.']],
   welcome:[['Получите по 1 каждого ресурса.','Gain 1 of each resource.'],['«Всё дозволено, если на то есть польза».','“All is permitted if it serves a purpose.”']],
-  favor:[['Получите 2 единицы одного ресурса.','Gain 2 of any one resource.'],['Трудовой молоток творит чудеса.','A trusty hammer works wonders.']],
+  favor:[['Возьмите до 2 единиц одного ресурса.','Take up to 2 of one resource.'],['Трудовой молоток творит чудеса.','A trusty hammer works wonders.']],
   mischief:[['Ещё одно действие в этот ход.','Take 1 extra action this turn.'],['Внезапный прилив сил для новых открытий.','A sudden burst of energy for new discoveries.']],
-  patience:[['Подсмотрите одну закрытую клетку. Её увидите только вы.','Peek at a hidden tile. Only you will see it.'],['То ли чутьё, то ли опыт.','Was it instinct or experience?']],
-  invention:[['Обменяйте до 10 единиц одного ресурса на другой один к одному.','Convert up to 10 of one resource into another, one for one.'],['Дивный эликсир для важных свершений.','A curious elixir for great undertakings.']],
-  composition:[['Постройте здание бесплатно или превратите свою постройку в другую.','Build for free or turn one of your buildings into another.'],['Озарение, способное исправить ошибки прошлого.','A flash of insight to undo a past mistake.']],
+  patience:[['Посмотрите одну закрытую клетку. Её увидите только вы.','Peek at a hidden tile. Only you can see it.'],['То ли чутьё, то ли опыт.','Was it instinct or experience?']],
+  invention:[['Обменяйте до 10 единиц одного ресурса на другой, один к одному. Можно пропустить.','Trade up to 10 of one resource for another, one for one. You may pass.'],['Дивный эликсир для важных свершений.','A curious elixir for great undertakings.']],
+  composition:[['Бесплатно постройте здание или замените своё. Если возможна только замена, можно отказаться.','Build or replace one of your buildings for free. You may pass if only a replacement is possible.'],['Озарение, способное исправить ошибки прошлого.','A flash of insight to undo a past mistake.']],
   devotion:[['Ещё 3 действия в этот ход.','Take 3 extra actions this turn.'],['Истинный лик второго дыхания.','So this is what a second wind feels like.']],
-  dream:[['Обменяйте по 5 каждого ресурса на 2 опыта или возьмите 3 единицы одного ресурса.','Pay 5 of each resource for 2 XP or gain 3 of a single resource.'],['Материальность сознания и стяг веры.','A thought made real, a banner of belief.']],
-  arrival:[['Верните погибшего исследователя в лагерь или возьмите 3 единицы одного ресурса.','Revive one fallen explorer at camp or gain 3 of a single resource.'],['«Лишь самым стойким и убеждённым покровительствует Сибуна».','“Sibuna watches over those who stand firm.”']],
+  dream:[['Отдайте по 5 каждого ресурса за 2 опыта или возьмите до 3 единиц одного ресурса. При полном складе можно отказаться.','Spend 5 of each resource for 2 XP or take up to 3 of one resource. You may pass if storage is full.'],['Материальность сознания и стяг веры.','A thought made real, a banner of belief.']],
+  arrival:[['Верните погибшего в лагерь, если в отряде есть место, или возьмите до 3 единиц одного ресурса.','Revive a fallen explorer at camp if the team has room, or take up to 3 of one resource.'],['«Лишь самым стойким и убеждённым покровительствует Сибуна».','“Sibuna watches over those who stand firm.”']],
   duplicity:[['Это ложное благоденствие. Возьмите карту распада.','A false blessing. Draw a decay card.'],['В этом кайрите нет покоя душ.','No soul rests inside this stone.']],
-  blight:[['Потеряйте по 1 каждого ресурса. Нехватку покроют другие запасы.','Lose 1 of each resource. Other supplies cover any shortfall.'],['Дурное известие, конец порядка.','Bad tidings. The end of order.']],
-  corrosion:[['Потеряйте 3 единицы одного ресурса. Нехватку покроют другие запасы.','Lose 3 of a single resource. Other supplies cover any shortfall.'],['Страшный рецепт разложения, доступный одной природе.','Nature alone knows this terrible recipe.']],
+  blight:[['Отдайте по 1 каждого ресурса. Нехватку покроют из самых больших запасов.','Lose 1 of each resource. Your largest remaining stocks cover any shortfall.'],['Дурное известие, конец порядка.','Bad tidings. The end of order.']],
+  corrosion:[['Отдайте 3 единицы выбранного ресурса. Нехватку покроют из самых больших запасов.','Choose a resource and lose 3. Your largest remaining stocks cover any shortfall.'],['Страшный рецепт разложения, доступный одной природе.','Nature alone knows this terrible recipe.']],
   distortion:[['Поменяйте местами запасы двух ресурсов.','Swap the amounts of two resources.'],['Неостановимая стихийная вспышка.','A wild and unstoppable flare.']],
-  banishment:[['Исследователь возвращается в лагерь. Если он погиб, выберите другого.','Return the explorer to camp. If they fell, choose another.'],['Снизошедшее помутнение, настоящее проклятие.','A sudden fog of the mind. A true curse.']],
-  detachment:[['Потеряйте одно своё здание. Если строений нет, отдайте 3 единицы одного ресурса.','Lose one of your buildings. If you have none, lose 3 of one resource.'],['«Мы сами не ведали помыслов своих деяний».','“Even we did not know our own intentions.”']],
+  banishment:[['Верните исследователя в лагерь. Если он погиб, выберите другого. Прерванное ожидание вызовет ещё один распад.','Return the explorer to camp. If they died, choose another. Interrupting a wait triggers another decay.'],['Снизошедшее помутнение, настоящее проклятие.','A sudden fog of the mind. A true curse.']],
+  detachment:[['Снесите одно своё здание на выбор. Если зданий нет, отдайте 3 единицы выбранного ресурса, как при коррозии.','Choose one of your buildings to demolish. If you have none, lose 3 of one resource as with Corrosion.'],['«Мы сами не ведали помыслов своих деяний».','“Even we did not know our own intentions.”']],
   gravity:[['Пропустите следующий ход.','Skip your next turn.'],['Сила, сравнимая со стихийным оцепенением.','A force that stills the very air.']]
 }
 export const cardRule=(id:Card)=>tr(...cards[id][0])
 export const flavor=(id:Card)=>tr(...cards[id][1])
 
-export const stash=(k:Resource)=>({food:tr('еды','food'),wood:tr('дерева','wood'),ore:tr('ископаемых','ore')})[k]
+export const stash=(k:Resource)=>({food:tr('еды','food'),wood:tr('дерева','wood'),ore:tr('руды','ore')})[k]
 export function resourceMessage(e:GameEvent){
   return RESOURCES.filter(r=>e.resources?.[r]).map(r=>signed(e.resources![r])+' '+stash(r)).join('  ·  ')
 }
@@ -120,7 +124,7 @@ export function eventText(e:GameEvent,g:Game):string{
     case 'eliminated':return tr('Экспедиция выбыла','Expedition eliminated')
     case 'victory':return tr('Победа','Victory')+' · '+victory(e.reason!)
     case 'blessing':case 'decay':return label(e.type)+' · '+label(e.card)
-    case 'actions':return signed(e.amount!)+' '+apLabel()
+    case 'actions':return signed(e.amount!)+' '+apLabel(e.amount)
     case 'xp':return signed(e.amount!)+' '+xpLabel()
     case 'peek':return tr('Тайный взгляд','Peek')+' · '+c
     case 'return':return tr('Возвращение в лагерь','Returned to camp')

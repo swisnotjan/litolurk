@@ -1,5 +1,5 @@
 import {type Game,type GameEvent,type TileKind,type Card,RESOURCES,MAX_UNITS,XP_GOAL,IDOL_GOAL,IDOL_TARGET,secondDie,cap,idolCost,idolBonus,idolChance,covers,visibleKind,isResource,WAIT_TURNS,DECAY_COUNTS,BLESSING_COUNTS} from './sim'
-import {tr,coord,names,escape} from './state'
+import {tr,coord,names,escape,prefs,familiar} from './state'
 import {tileName,label,xpLabel,apLabel,tileRule,cardRule} from './text'
 import {btn,ib,icon,avatar,dialog,picture,printCost,res} from './ui'
 import {dock,atTile,incomeChange} from './dock'
@@ -20,13 +20,20 @@ function button(phase:Phase,after:string,act='advance',before=rollTitle()){
 function bone(n:number|undefined,phase:Phase,small=false){
   return diceSlot(dieValue(n,phase),small?'small':'large')
 }
+function openingGoals(){
+  const or=`<i>${tr('или','or')}</i>`
+  return `<span class="opening-goals" aria-label="${tr('Для победы достаточно одного условия','Meet any one goal to win')}">
+    ${icon('trophy',17)}<span>${picture('xp','pic',label('xp'))}${XP_GOAL}<b>${xpLabel()}</b></span>${or}
+    <span>${picture('idol-2','pic',label('idol'))}${IDOL_GOAL}<b>${tr('идола','idols')}</b></span>${or}
+    <span>${tr('Последний отряд','Last team standing')}</span></span>`
+}
 export function openingPanel(g:Game,index:number,phase:Phase){
   const rounds=openingRounds(g)
   const round=rounds[index],settled=phase==='settled',last=settled&&index===rounds.length-1
   const best=settled?Math.max(...round.map(e=>add(e.dice!))):0
   const title=settled?(last?(g.first===0?tr('Вы начинаете','You go first'):tr('Начинает '+names(g.first),names(g.first)+' goes first')):tr('Ничья','Tie')):
     index?tr('Переброс лидеров','Tiebreaker'):tr('Кто ходит первым?','Who goes first?')
-  const go=last?tr('Сумма на кубиках · ','Total · ')+best:
+  const go=last?(!familiar&&prefs.tips?openingGoals():tr('Сумма на кубиках · ','Total · ')+best):
     settled?tr('Лидеры бросают ещё раз','Tied teams roll again'):
     index?tr('Бросают только лидеры','Only the leaders roll again'):tr('Начинает отряд с большей суммой','Highest total goes first')
   const act=button(phase,last?tr('На остров','To the island'):tr('Перебросить','Roll again'),'initiative',index?tr('Перебросить','Roll again'):tr('Бросить кубики','Roll dice'))
@@ -129,7 +136,7 @@ function bonusStrip(g:Game){
 }
 function purse(g:Game,paid=false){
   const p=g.players[0]
-  return `<div class="buy-in"><small>${paid?tr('Отдано','Paid'):tr('Цена','Cost')}</small>${printCost(idolCost(p),paid?undefined:p.resources)}${!paid?`<span>${icon('bolt',15)} 1</span>`:''}</div>`
+  return `<div class="buy-in"><small>${paid?tr('Отдано','Paid'):tr('Бой','Fight')}</small>${printCost(idolCost(p),paid?undefined:p.resources)}${!paid?`<span>${icon('bolt',15)} 1</span>`:''}</div>`
 }
 function oddsBar(chance:number,neutral=false){
   return `<i class="odds-bar${neutral?' either':''}" aria-hidden="true" style="--cut:${(1-chance)*100}%"></i>`
@@ -184,19 +191,24 @@ export function riskPanel(g:Game,unitId:number,tile:number){
   const shortage=danger&&!enough
   const short=shortage?RESOURCES.filter(k=>cost[k]>p.resources[k]).map(k=>res(k,cost[k]-p.resources[k],true)).join(''):''
   const loss=abandon?`<button class="leave-warning" data-act="deck-decay" aria-haspopup="dialog">${picture('decay')}<span><b>${tr('Сначала распад','Decay first')} ${icon('wait',16)} ${u.wait} ${icon('help',15,'deck-help')}</b>
-    <p>${danger&&!shortage?tr('Не хватит на бой — гибель без броска.','Shortfall means death without a roll.'):stakes(g,u.pos)}
+    <p>${danger&&!shortage?tr('Без припасов погибнете без броска.','Shortfall means death without a roll.'):stakes(g,u.pos)}
     ${!kind&&p.faction!=='explorers'?tr('При столкновении с препятствием останетесь на месте без штрафа.','A boulder blocks the step without interrupting the wait.'):''}</p></span></button>`:''
   const body=loss+(danger?purse(g):'')+
     (shortage?`<div class="fatal">${icon('skull',38)}<b>${abandon?tr('Если дойдёте до идола','If you reach the idol'):tr('Гибель без броска','Death without a roll')}</b>
        <span>${tr('Не хватает','Short by')} ${short}</span>
        <p>${abandon?(p.units.length===1?tr('Гибель без броска. Вы выбываете.','Death without a roll. Team eliminated.'):tr('Гибель без броска и распад.','Death without a roll and decay.')):
-         p.units.length===1?tr('Последний исследователь. Вы выбываете.','Last explorer. Team eliminated.'):tr('После гибели вытянете распад.','Draw decay after losing the explorer.')}${p.units.length>1&&!abandon?` <button class="decay-help" data-act="deck-decay" aria-haspopup="dialog" aria-label="${label('decay')}">${icon('help',18)}</button>`:''}${p.diaries?' '+tr('Дневник сгорит.','Journal bonus spent.'):''}</p></div>`:
+         p.units.length===1?tr('Это ваш последний исследователь. Вы выбываете.','This is your last explorer. Your team will be eliminated.'):tr('Вы потеряете исследователя и вытянете карту распада.','Lose this explorer and draw a decay card.')}${p.units.length>1&&!abandon?` <button class="decay-help" data-act="deck-decay" aria-haspopup="dialog" aria-label="${label('decay')}">${icon('help',18)}</button>`:''}${p.diaries?' '+tr('Дневник сгорит.','Journal bonus spent.'):''}</p></div>`:
      danger||checks?diceTable(g,kind as TileKind,'ready',[],undefined,true):revealed?`<p>${tileRule(kind)}</p>`:'')
-  const intent=abandon?tr('Уйти','Leave'):shortage?tr('Пожертвовать','Sacrifice'):danger?tr('В бой','Challenge'):checks?tr('Шаг и бросок','Move and roll'):tr('Шагнуть','Step')
-  const footer=btn('close',tr('Назад','Back'),'left','soft')+btn('risk-'+tile,intent,abandon?'step':danger&&enough?'dice':shortage?'skull':'step',abandon||shortage?'warn':'gold')
+  const fatal=shortage&&!abandon
+  const forfeit=p.units.length===1?tr('Выбыть','Be eliminated'):tr('Погибнуть','Lose explorer')
+  const intent=abandon?tr('Уйти','Leave'):shortage?forfeit:danger?tr('В бой','Challenge'):checks?tr('Шаг и бросок','Move and roll'):tr('Шагнуть','Step')
+  const back=shortage?tr('Отступить','Retreat'):abandon?tr('Остаться','Stay'):tr('Назад','Back')
+  const avoid=shortage||abandon
+  const footer=btn('close',back,'left',avoid?'gold retreat':'soft')+
+    btn('risk-'+tile,intent,fatal?'skull':danger&&enough&&!abandon?'dice':'step',avoid?'warn commit-risk':'gold')
   const rate=!abandon&&(danger||checks)?incomeChange(g,{type:'move',unit:unitId,to:tile}):''
   const explorer=p.units.indexOf(u)+1
-  const overline=abandon?coord(u.pos)+' → '+coord(tile):coord(tile)+' · '+(danger?tr('Исследователь ','Explorer ')+explorer:tr('Шаг','Step')+' −1 '+apLabel())
+  const overline=abandon?coord(u.pos)+' → '+coord(tile):coord(tile)+' · '+(danger?tr('Исследователь ','Explorer ')+explorer:tr('Шаг','Step')+' −1 '+apLabel(1))
   const badge=danger?icon('units',14)+' '+explorer:icon('bolt',13)+' −1'
   const shift=rate?`<span class="risk-yield"><span>${coord(tile)} · ${badge}</span><span>${tr('Добыча','Yield')} ${rate}</span></span>`:overline
   return dock(title,atTile(g,danger||!abandon?tile:u.pos),body,'risk'+(shortage?' unfunded':'')+(abandon?' leaving':''),'close',footer,
@@ -211,7 +223,7 @@ function rewardBody(b:Beat,phase:Phase){
   const range=gap===1?'+1':'1–'+Math.min(6,gap)
   return `<div class="trial reward throw-${phase}">
     <div class="release">${icon('check',17)} ${event.dice!.join(' + ')}${event.bonus?' + '+event.bonus:''} = ${total} ${icon('right',17)} ${picture('idol-2','pic',label('idol'))} +1</div>
-    <div class="reward-header">${tr('Бросок на опыт','XP roll')}<strong>${settled?'+'+gain:range} ${picture('xp','pic',xpLabel())}</strong></div>
+    <div class="reward-header">${tr('Бросок на опыт','XP roll')}<strong>${settled?'+'+gain:range} ${picture('xp','pic',label('xp'))}</strong></div>
     <div class="tray" data-throw="${settled?'':phase==='ready'?'roll':'skipRoll'}"><div class="tray-bones">${bone(event.amount,phase)}</div></div>
     <div class="xp-bar"><i style="width:${p.xp*5}%"></i><b style="width:${gain*5}%"></b></div>
     <div class="xp-number">${p.xp+gain} / 20 ${xpLabel()}</div>

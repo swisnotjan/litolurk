@@ -1,0 +1,78 @@
+/* Keep the illustration on its own layer. With Chromium/SwiftShader, a
+   clipped atlas and the WebGL canvas can erase tiles of the paper beneath. */
+#stage .playing-card .panel>.card-print { transform:translateZ(0) }
+
+/* Every reward line shows the resulting stock and the amount that will fit. */
+#stage .event-options .gift .after-cost {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  flex-flow:row nowrap;
+}
+#stage .event-options .gift .after-cost b,
+#stage .event-options .gift .after-cost small,
+#stage .event-options .time-left {
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  white-space:nowrap;
+}
+#stage .event-options .gift .after-cost small {
+  color:#b9f4d0;
+  min-width:35px;
+  justify-content:flex-end;
+  font-size:16px;
+}
+#stage .playing-card .event-options .gift .after-cost small { color:#165540 }
+#stage .event-options .exchange-choice>span { flex-wrap:nowrap }
+#stage .event-options .who .effect-preview .time-left { gap:2px }
+#stage .playing-card .keep-buildings { text-wrap:balance }
+.dream-deal {
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+}
+#stage .playing-card .dream-deal .res { gap:1px; color:#892238 }
+#stage .playing-card .dream-deal.locked { color:var(--faint); font-size:16px }
+#stage .playing-card .dream-deal.locked .res:not(.short) { color:inherit }
+#stage .playing-card .dream-deal.locked .res-pic,
+#stage .playing-card .dream-deal.locked .pic { width:21px; height:21px }
+#stage .playing-card .caution:has(.dream-deal) { display:flex; justify-content:center }
+
+.trade-amount[hidden],.trade-amount input[hidden] { display:none }
+.trade-amount>small {
+  display:flex;
+  grid-column:1/-1;
+  align-items:center;
+  justify-content:center;
+  min-height:37px;
+  font-size:16px;
+  color:var(--fog);
+}
+#stage .playing-card .trade-amount>small { color:var(--faint) }
+@media(max-width:360px),(max-height:430px) {
+  .dream-deal { gap:4px }
+  #stage .event-options .gift .after-cost { gap:4px }
+  #stage .event-options .gift .after-cost b,
+  #stage .event-options .gift .after-cost small { font-size:15px; gap:1px }
+  #stage .event-options .gift .after-cost small { min-width:29px }
+  #stage .event-options .who .effect-preview img { width:21px; height:21px }
+  #stage .event-options .who .effect-preview { gap:3px }
+  #stage .playing-card .foot-actions .keep-buildings+.gold svg { display:none }
+}
+@media(max-width:345px),(max-height:425px) {
+  .trade-amount>small { min-height:32px; font-size:15px }
+}
+/* On a very short portrait or square screen, leave the stocks and fold
+   control in sight and give the rest of the space to the choices. */
+@media(max-aspect-ratio:1/1) and (max-height:430px) {
+  #stage.situ #modal>.veil.dock.encounter { --sheet:calc(100dvh - 48px) }
+  #stage .encounter .event-options .who { min-height:38px; padding-block:4px }
+  #stage .dock.playing-card.mini .panel .shore { gap:3px; padding-block:3px }
+  #stage .dock.playing-card.mini .queued-fight.lack { row-gap:0; padding-block:2px; line-height:1 }
+  #stage .dock.playing-card.mini .queued-fight.lack .res-pic { width:17px; height:17px }
+  #stage .dock.playing-card.mini .event-options.before-battle button.effect-option { padding-block:2px; gap:0 6px }
+  #stage .dock.playing-card.mini .event-options { gap:4px }
+}

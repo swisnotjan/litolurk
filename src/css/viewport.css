@@ -73,11 +73,7 @@
  color:var(--cream);background:none;box-shadow:none
 }
 .hud .map-tools .ib .i{filter:drop-shadow(0 2px 3px #00132d)}
-.hud .map-tools button.unread:after{
- content:attr(data-changes);position:absolute;right:0;top:0;min-width:17px;padding:2px;
- font-size:12px;line-height:1;border-radius:12px;color:#052131;background:var(--seafoam);
- box-shadow:0 1px 3px #031e31ab
-}
+.hud .turn-badge.unread>i{background:var(--seafoam);box-shadow:0 0 7px #8affebcc}
 .rivals{
  display:flex;align-items:center;justify-content:flex-end;gap:4px;
  right:var(--hud-right);top:calc(var(--hud-top) + var(--tool) + 7px)

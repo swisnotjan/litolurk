@@ -105,8 +105,17 @@ export function pendingChoices(g: Game, pending: Pending): Action[] {
       for (const u of p.units) if (u.wait > 0) choices.push({ type: 'expedite', unit: u.id })
       break
     case 'merchants': return conversions(p, 5)
-    case 'builders':
-    case 'composition': return buildChoices(g, p, pending.source)
+    case 'builders': return buildChoices(g, p, pending.source)
+    case 'composition': {
+      const sites = buildChoices(g, p, pending.source)
+      // Replacing a building can remove the player's only source of food.
+      // A blessing should never force a demolition. Append the opt-out so
+      // all existing build choices retain their order, including on reload.
+      if (sites.length && sites.every(a => a.type === 'freeBuild' && g.tiles[a.tile]!.building)) {
+        sites.push({ type: 'pass' })
+      }
+      return sites
+    }
     case 'banishment': return p.units.map(u => ({ type: 'return', unit: u.id }))
     case 'distortion':
       return [
@@ -141,6 +150,11 @@ export function pendingChoices(g: Game, pending: Pending): Action[] {
       if (pending.source === 'arrival' && p.units.length < MAX_UNITS && p.fallen > 0) choices.push({ type: 'heal' })
       for (const resource of RESOURCES) {
         if (p.resources[resource] < cap(p)) choices.push({ type: 'resource', resource })
+      }
+      // At capacity, taking the free gift would leave the stocks unchanged.
+      // Keep that outcome available instead of forcing the paid XP exchange.
+      if (pending.source === 'dream' && choices.length === 1 && choices[0]?.type === 'dream') {
+        choices.push({ type: 'pass' })
       }
       break
   }

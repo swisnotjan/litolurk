@@ -79,9 +79,9 @@ export function attachDock(overlay:HTMLElement,g:Game,folded:boolean,view:string
     if(isPrint)watchPanel.observe(root)
   }
   const p=g.players[0],stock=p.resources
-  const score=`<span class="dock-xp">${picture('xp','pic',xpLabel())}${p.xp}<small>/20</small> ${picture('idol-2','idol-pic',label('idol'))}<span data-idols>${p.idols}</span><small>/3</small></span>`
+  const score=`<span class="dock-xp">${picture('xp','pic',label('xp'))}${p.xp}<small>/20</small> ${picture('idol-2','idol-pic',label('idol'))}<span data-idols>${p.idols}</span><small>/3</small></span>`
   const before=RESOURCES.map(k=>`<span data-stock="${k}">${picture(k,'pic',label(k))}<b>${stock[k]}</b><small>/${cap(p)}</small></span>`).join('')
-  const act=g.active===0&&g.winner===null?`<span class="dock-ap">${icon('bolt',16)}<b>${g.actions}</b><small>${apLabel()}</small></span>`:''
+  const act=g.active===0&&g.winner===null?`<span class="dock-ap" aria-label="${g.actions} ${apLabel(g.actions)}">${icon('bolt',16)}<b>${g.actions}</b></span>`:''
   const hideScores=view==='scoreboard'||staged
   const allowStock=view!=='supply'&&!staged
   overlay.insertAdjacentHTML('beforeend',`<aside class="map-strip">
@@ -109,7 +109,7 @@ export function incomeChange(g:Game,a:Action){
   return RESOURCES.filter(k=>before.gross[k]!==after.gross[k]).map(k=>
     `<span class="rate-change ${after.gross[k]<before.gross[k]?'minus':'plus'}">${picture(k,'res-pic',label(k))}+${before.gross[k]} ${icon('right',14)} +${after.gross[k]}</span>`).join('')
 }
-export function stepTip(g:Game,a:Extract<Action,{type:'move'}>){
+export function stepTip(g:Game,a:Extract<Action,{type:'move'}>,steps=1){
   const i=a.to,p=g.players[0],u=p.units.find(u=>u.id===a.unit)!
   const kind=i>=100?'camp':visibleKind(g,i)
   const risk=kind==='idol'&&!g.tiles[i].spent
@@ -121,13 +121,13 @@ export function stepTip(g:Game,a:Extract<Action,{type:'move'}>){
     tr('Победа','Win')+' · '+Math.round(idolChance(p)*100)+'%':cue==='skull'?tr('1–3 · гибель','1–3 · explorer lost'):
     hidden&&p.units.length===1?tr('Возможен разлом · 1–3 выбывание','Possible rift · 1–3 eliminates you'):''
   return `<div class="walk-info">
-   <div>${atTile(g,i)}<b>${kind?tileName(kind,i):tr('Открыть','Explore')} ${i<100?coord(i):''}</b><span>${icon('bolt',15)}−1</span></div>
+   <div>${atTile(g,i)}<b>${kind?tileName(kind,i):tr('Открыть','Explore')} ${i<100?coord(i):''}</b><span>${icon('bolt',15)}−${steps}</span></div>
    ${alert?`<small>${icon(u.wait?'wait':cue||'warning',16)} ${alert}</small>`:''}
    ${changes?`<div><small>${tr('Добыча','Production')}</small>${changes}</div>`:''}
    ${cost?`<div>${cost}</div>`:''}</div>`
 }
 /** Show only known changes. Never paint a hidden kind, card or die. */
-export function highlightForecast(g:Game,action:Action|null){
+export function highlightForecast(g:Game,action:Action|null,steps=1){
   const root=document.getElementById('stage')!
   const after=action?forecast(g,action):null,before=after?forecast(g):null
   for(const el of root.querySelectorAll<HTMLElement>('.map-strip [data-stock], .identity [data-stock]')){
@@ -144,7 +144,7 @@ export function highlightForecast(g:Game,action:Action|null){
     if(storage&&n)el.dataset.change=signed(n)
     else delete el.dataset.change
   }
-  const drop=Math.max(0,after&&before?before.ap-after.ap:0)
+  const drop=action?.type==='move'?steps:Math.max(0,after&&before?before.ap-after.ap:0)
   for(const [j,c] of root.querySelectorAll('.crystals i.on').entries())c.classList.toggle('cost',j>=g.actions-drop&&drop>0)
 }
 

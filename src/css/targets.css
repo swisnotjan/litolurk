@@ -1,0 +1,37 @@
+/* One small, high-contrast chevron per unoccupied step. The two
+   Lucide strokes form a readable edge over both sand and slate. */
+#scene{touch-action:none}
+.step-pointer{
+  position:absolute;display:grid;place-items:center;pointer-events:none;
+  width:20px;aspect-ratio:1;left:0;top:0;color:#ffe17a
+}
+.step-pointer .i{
+  grid-area:1/1;width:100%;height:100%;stroke-width:4.7;
+  pointer-events:none
+}
+.step-pointer .i:first-child{color:#412711;stroke-width:8.6}
+#marks .pin.pointer-pin{
+  width:25px;z-index:2;
+  filter:drop-shadow(0 1px 2px #1d1005b3)
+}
+#marks .pointer-pin b{
+  color:#381d08;font-size:inherit;
+  background:linear-gradient(160deg,#fff1ad,#ffc44d 75%);
+  border-color:#fff4bd;
+  box-shadow:inset 0 -2px 0 #f99a35,0 0 0 1.5px #552407;
+  animation:none
+}
+#marks .pointer-pin b:after{
+  right:-2px;top:82%;background:#ffcf61;transform:translateY(-42%)
+}
+/* Keep a keyboard target visible when the mouse is parked over a tile. */
+.map-cells .flat-tile:not(:disabled):active{transform:none}
+.map-cells .flat-tile:hover:not(.at-pointer,.target){z-index:auto}
+.map-cells .flat-tile:hover:not(.at-pointer,.allowed,.sel,.target){outline:none}
+.map-cells .flat-tile:is(.target,.at-pointer){z-index:2;outline:2px solid #91fdef;outline-offset:-1px}
+.map-cells .flat-tile.sel{outline-color:#fffac5}
+.flat-tile .flat-guy.chosen{
+  background:#ffdf72;color:#381d08;text-shadow:none;
+  border-color:#fff8c6;box-shadow:0 0 0 1px #452006,0 2px 3px #041e2f80
+}
+.flat-tile .step-pointer{width:clamp(11px,3.8cqw,26px);height:auto;aspect-ratio:1}

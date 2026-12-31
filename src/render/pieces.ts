@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {onShore} from '../coast'
 import {IDOL_TILES,visibleKind,type Game,type GameEvent,type Player,type TileKind,type Unit} from '../sim'
 import {palette} from '../assets'
 import {prefs} from '../state'
@@ -137,6 +138,10 @@ export class Pieces{
         const warmth=(x-z+9)/18
         const light=.62+.46*warmth+.21*(1-(x*x+z*z)/41)
         tint.setRGB(.37+1.43*warmth,.62+.6*warmth,1.04-.14*warmth).multiplyScalar(light)
+        if(this.focus.coast){
+          if(onShore(c.id))tint.setRGB(.38,1.93,1.72)
+          else tint.multiplyScalar(.72)
+        }
         this.backs.setColorAt(hidden,tint)
         this.backs.setMatrixAt(hidden++,pose.makeTranslation(x,up-.122,z))
       }
@@ -343,6 +348,16 @@ export class Pieces{
       const i=c.id
       const tile=game.tiles[i]
       const camp=game.players[i-100]
+      if(camp){
+        const point=xy(game,i)
+        if(point.x!==c.group.position.x||point.z!==c.group.position.z){
+          c.group.position.set(point.x,0,point.z)
+          if(prefs.motion){
+            c.arrival={start:now,length:.28}
+            this.animatingUntil=Math.max(this.animatingUntil,now+.28)
+          }
+        }
+      }
       const kind=camp?'camp':visibleKind(game,i)
       const occupied=all.some(({u})=>u.pos===i)
       const key=[kind,tile?.open,tile?.spent,tile?.building?.kind,tile?.building?.owner,camp?.level,occupied].join(':')
@@ -506,7 +521,9 @@ export class Pieces{
   }
   mark(f:BoardFocus){
     this.trial(f.trial)
+    const coastChanged=!!f.coast!==!!this.focus.coast
     this.focus=f
+    if(coastChanged)this.batches()
     this.highlights.clear()
     this.keyGlow.clear()
     this.selectedRing.visible=false
@@ -519,6 +536,10 @@ export class Pieces{
         this.selectedRing.position.y=up+.021;this.selectedRing.visible=true
       }
     }
+    if(f.coast){
+      this.selectedRing.position.copy(this.cells[100].group.position)
+      this.selectedRing.position.y=up+.021;this.selectedRing.visible=true
+    }
     if(f.active&&!f.peeking){
       for(const to of f.next){
         const pos=this.cells[to].group.position
@@ -529,7 +550,7 @@ export class Pieces{
         aura.scale.setScalar(1.37)
         aura.position.set(pos.x,up+.018,pos.z)
         this.keyGlow.add(aura)
-        if(to<100&&!visibleKind(this.status,to)){
+        if(to<100&&!visibleKind(this.status,to)&&(f.station||f.approach)){
           for(const geom of [this.dotGeo,this.dotInner]){
             const mark=new T.Mesh(geom,this.lib.flat('#fff4ab'))
             mark.position.set(pos.x,up+.024,pos.z)

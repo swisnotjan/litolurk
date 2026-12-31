@@ -149,7 +149,9 @@ function pendingValue(g: Game, v: View, a: Action): number {
       r[a.from] -= a.amount
       r[a.to] += a.amount
       return worth(v, r) - worth(v, p.resources)
-    case 'pass': return 0
+    // Bots still accept Dream and Composition as in earlier seeded matches.
+    // Only the optional conversion competes with doing nothing.
+    case 'pass': return g.pending!.source === 'invention' ? 0 : -Infinity
     case 'freeBuild': {
       const replaced = g.tiles[a.tile]!.building?.kind
       const source = replaced && OUTPUT[replaced]

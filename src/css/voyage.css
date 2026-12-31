@@ -1,0 +1,133 @@
+/* Start a guided match from the poster. Keep the two lines centred as one action. */
+.home .home-stack .guided-entry{padding:10px 12px 12px;gap:6px;position:relative}
+.home .guided-entry>span{display:grid;gap:2px;line-height:1.04}
+.home .guided-entry small{
+ display:block;color:#753e19;font-size:clamp(15px,.65em,22px);font-weight:inherit;
+ text-transform:none;letter-spacing:0;white-space:nowrap;line-height:1.08
+}
+.home .guided-entry>span>span{display:flex;align-items:center;justify-content:center;gap:.45em}
+.home .saved-state{display:flex;align-items:center;justify-content:center;gap:4px}
+.home .saved-state .i{fill:currentColor}
+@media (max-width:390px),(max-height:520px) {
+ .home .home-stack .guided-entry{padding:7px 8px 8px;line-height:1}
+ .home .guided-entry small{font-size:14px}
+}
+@media (max-height:470px) and (max-width:845px){
+ .home .home-stack .guided-entry{width:min(190px,42vw);padding-block:6px 7px}
+ .home .guided-entry small{font-size:13px}
+}
+/* Lessons reuse the same field and controls. Only offer the actions being taught. */
+.hud:has(.lesson) .teaching.nav-game{
+ background:#ffda8b;color:#50290d;outline:none;animation:none;
+ box-shadow:inset 0 -3px #efa042,inset 0 2px #fff3bd
+}
+.hud:has(.lesson) .teaching.nav-game:after{display:none}
+.hud:has(.lesson) .teaching.nav-game:focus-visible{outline:2px solid #fff}
+.hud .lesson header{display:none}
+.hud .lesson h3{margin-top:0}
+.mentored .hud .crew:has(.team:only-child){gap:0}
+@media(max-width:599px) and (min-height:571px){
+ .mentored .hud:has(.team:only-child) .lesson{bottom:calc(var(--hud-bottom) + 86px)}
+}
+@media(min-width:1040px) and (min-height:580px) and (min-aspect-ratio:3/2){
+ .mentored .hud:has(.team:only-child) .lesson{bottom:calc(var(--hud-bottom) + clamp(94px,7vw,119px))}
+}
+.lesson-end .panel{width:min(475px,94vw);max-height:94dvh;overflow-y:auto}
+.lesson-end .panel .victory-strip{margin:16px auto 0;width:100%;font-size:16px;padding:10px 6px}
+.lesson-end .victory-strip>div{justify-content:space-evenly;gap:6px;width:100%}
+.lesson-end .victory-strip span{flex-direction:column;white-space:normal;max-width:36%;gap:3px}
+.lesson-end .victory-strip span:not(:last-child){white-space:nowrap}
+.lesson-end .victory-strip span>*{width:24px;height:24px}
+.lesson-end .panel .victory-strip+small{margin-top:10px;color:var(--pale)}
+@media(max-width:400px) {
+ .lesson-end .panel .victory-strip{font-size:14px}
+ .lesson-end .victory-strip>div{gap:4px}
+}
+@media(max-height:520px){
+ .lesson-end .panel .victory-strip{margin-top:8px;gap:4px;font-size:14px;padding-block:6px}
+ .lesson-end .victory-strip>div{gap:3px}
+ .lesson-end .victory-strip span>*{width:17px;height:17px}
+ .lesson-end .panel .confirm-foot{margin-top:9px}
+}
+@media(min-width:450px) and (max-height:520px){
+ .lesson-end .victory-strip span{flex-direction:row}
+}
+@media(max-height:360px){
+ .lesson-end .orn{display:none}
+ .lesson-end .panel .victory-strip{padding-block:3px;margin-top:3px}
+ .lesson-end .panel .victory-strip+small{margin-top:5px}
+ .lesson-end .panel .confirm-foot{margin-top:5px}
+ .lesson-end .panel h3{margin-top:6px}
+ .lesson-end .panel .confirm-foot .btn{min-height:38px;padding-block:5px}
+}
+/* A receipt sits in the next-yield slot. One delta per counter, even on
+   a re-render as soon as the next player gets control. */
+#stage:has(.deposit[data-quantity="food"]) .stock.food .yield,
+#stage:has(.deposit[data-quantity="wood"]) .stock.wood .yield,
+#stage:has(.deposit[data-quantity="ore"]) .stock.ore .yield{visibility:hidden}
+#transfers .deposit{transform:translate(-50%,-50%);animation-name:arrival;line-height:1;pointer-events:none}
+#transfers .deposit.still{animation:none}
+@keyframes arrival{
+ 0%{opacity:0;translate:0 3px}
+ 13%,88%{opacity:1;translate:0 0}
+ 100%{opacity:0;translate:0 -1px}
+}
+/* Keep spatial controls stable as a spell or a safe undo comes and goes. */
+.hud .team{container-type:inline-size}
+.ap-name{color:#ffdc94;white-space:nowrap;line-height:1;font-size:16px}
+.action-line{min-width:0}
+.hud .take-back{
+ margin:-4px -4px -4px auto;gap:4px;padding:4px 8px;min-height:34px;
+ border-radius:17px;font-size:15px;line-height:1.04;color:var(--pale);
+ background:#6eb5cc1e;box-shadow:none
+}
+.hud .take-back:hover{color:white;background:#7ccdec38}
+.hud .take-back:focus-visible{outline-offset:0}
+.hud .action-line:has(.take-back) .buff{margin-left:0}
+.hud .action-line:has(.buff,.take-back) .ap-name{display:none}
+.hud .action-line:has(.crystals i:nth-child(5)) .ap-name{display:none}
+.hud .action-line:has(.buff):has(.take-back) .take-back span{display:none}
+.hud .end-cluster:empty,.hud.reviewing .verbs,.hud.is-bot:not(.reviewing) .verbs,
+.hud.is-bot .crew:has(.roster>.i:only-child){display:none}
+@container(max-width:242px){
+ .action-line .take-back span,.action-line .ap-name{display:none}
+ .hud .action-line .take-back{min-width:38px;justify-content:center}
+ .action-line:has(.buff):has(.take-back) .crystals{display:none}
+}
+@container(max-width:170px){
+ .hud .action-line{padding-inline:1px;gap:1px}
+ .action-line:has(.take-back) .crystals{display:none}
+ .hud .action-line .take-back{margin-block:-3px;min-height:29px;min-width:32px;padding:3px}
+ .hud .action-line:has(.take-back) .buff{padding-inline:1px;gap:0}
+}
+@container(max-width:115px){
+ .action-line:has(.take-back) .buff{display:none}
+}
+.hud .verbs .teaching.nav-game span{display:inline}
+.dock.inspect .choose-crew{
+ display:flex;align-items:center;justify-content:center;padding:4px;gap:4px;
+ border-radius:22px;background:#082638a8;margin-top:12px
+}
+.dock.inspect .choose-crew .unit{
+ display:flex;align-items:center;justify-content:center;font-size:17px;
+ background:#244859;min-height:44px;gap:7px;line-height:1.1;color:#e3f7fd
+}
+.dock.inspect .choose-crew .unit:hover{background:#356779}
+.dock.inspect .choose-crew .unit.chosen{color:#4d2a0d;background:var(--gold)}
+.dock.inspect .walk span{display:inline-flex;gap:4px;align-items:center}
+.dock.inspect .walk span .i{margin-left:9px;fill:currentColor}
+@media (max-height:430px){
+ .dock.inspect .choose-crew{margin-top:7px}
+ .dock.inspect .choose-crew .unit{min-height:37px}
+}
+.finish .play-again{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:480px}
+.finish .end-controls.play-again>.btn{padding-inline:7px;line-height:1.04;min-width:0}
+.finish .end-links{flex-wrap:wrap}
+@media(max-width:620px){
+ .finish .play-again{gap:7px}
+ .finish .end-controls.play-again>.btn{font-size:clamp(15px,4.4vw,17px)}
+ .finish .end-controls.play-again>.btn>.i{display:none}
+}
+@media(max-width:365px){
+ .finish .end-links .btn{gap:4px;padding-inline:4px}
+}

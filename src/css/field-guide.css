@@ -1,0 +1,169 @@
+/* A short route through the first turn and two searchable indexes. */
+.guide .panel { width:min(896px,96vw); height:min(90dvh,780px); padding:22px 24px 18px }
+.guide .dialog-h { min-height:38px; padding-right:42px; margin-bottom:13px }
+.guide .dialog-h h2 { white-space:nowrap; font-size:clamp(23px,3.8vh,29px) }
+.guide .field-search {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+  margin-left:auto;
+  padding:0 10px;
+  width:clamp(106px,36cqw,254px);
+  color:var(--fog);
+  background:#061f30;
+  border:1px solid #87c8ca60;
+  border-radius:12px;
+}
+.guide .field-search .i { color:inherit; width:18px }
+.field-search input {
+  min-width:0;
+  width:100%;
+  height:36px;
+  font-size:17px;
+  padding:0;
+  background:none;
+  color:var(--cream);
+  border:none;
+}
+.field-search input::placeholder { opacity:1; color:#bcd8d7 }
+.field-search input:focus-visible { outline:none }
+.field-search:focus-within { outline:2px solid var(--gold); outline-offset:1px }
+.guide-scroll.filtering>.guide-note { display:none }
+.field-results:not(.sr) { padding:24px 4px; color:var(--fog); text-align:center }
+.guide .guide-scroll { padding:0 10px 6px 3px; margin-top:12px }
+.guide .guide-note,.field-lead { font-size:16px; line-height:1.26; text-wrap:pretty }
+.guide .guide-note { padding:11px 14px; margin:4px 0 6px; border-radius:13px }
+.field-lead { color:var(--fog); padding:5px 0 }
+.field-heading {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:var(--gold);
+  font-size:18px;
+  margin:12px 0 2px;
+}
+.field-heading::after { content:""; height:1px; background:#98c4bc32; flex:1 }
+.field-group.decay .field-heading { color:#dfbaff }
+.field-heading .pic { width:27px; height:27px }
+.field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 25px }
+.guide .guide-e { align-items:flex-start; gap:11px; padding:13px 1px; border:0 }
+.field-grid .guide-e:nth-child(n+3),.guide-scroll>.guide-e+.guide-e { border-top:1px solid #9ed5cc24 }
+.field-grid .guide-e:only-child { grid-column:1/-1 }
+.guide-scroll.filtering .guide-e { border:0 }
+.guide .guide-e h3 { font-size:19px; line-height:1.12; gap:6px; text-wrap:pretty }
+.guide .guide-e h3 small { flex:none }
+.guide .guide-e p { font-size:16px; line-height:1.23; color:#cce4e1 }
+.guide .guide-e p em { display:flex; gap:6px; align-items:flex-start; color:#a0e9ce }
+.guide .guide-e .guide-token,.guide .guide-e .guide-tile { width:47px; height:47px; border-radius:12px }
+.guide .guide-e .res-inline { gap:3px; vertical-align:middle }
+.guide .guide-e .res { font-size:16px }
+.guide .guide-e .res-pic { width:21px; height:21px }
+.field-roll { color:#ffe09a; white-space:nowrap }
+.field-print { flex:none; width:73px }
+.field-print .card-print {
+  width:100%;
+  aspect-ratio:1.5;
+  border-radius:9px;
+  box-shadow:0 0 0 1px #e6ab5c,0 3px 4px #04142270;
+  transform:translateZ(0);
+}
+.field-group.decay .card-print { box-shadow:0 0 0 1px #c099e8,0 3px 4px #04142270 }
+.field-start { display:flex; align-items:stretch; gap:10px; padding:3px 0 }
+.field-start .victory-strip { flex:1; min-width:0; justify-content:center; padding:8px; border-radius:14px }
+.field-start .field-lesson {
+  padding:7px 15px;
+  border-radius:14px;
+  font-size:17px;
+  color:#ffe49e;
+  background:#674a284d;
+  border:1px solid #ffc06d80;
+}
+.field-lesson:hover { background:#76533388 }
+.field-lesson small { color:#f1d8ac; display:block; font-size:14px; margin-top:3px }
+.field-keys { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 14px; margin:12px 0 }
+.field-keys>div { display:flex; gap:8px; font-size:16px; align-items:center; color:#cce4e1 }
+.field-keys kbd {
+  font:inherit;
+  font-size:15px;
+  line-height:1.12;
+  color:var(--pale);
+  padding:4px 7px;
+  min-width:32px;
+  text-align:center;
+  white-space:nowrap;
+  border-radius:6px;
+  background:#092334;
+  box-shadow:0 1px 0 #071c2a,inset 0 0 0 1px #8cd0cc55;
+}
+@container guidebody (max-width:730px) {
+  .guide-tabs .choice { padding-inline:5px }
+  .field-start .victory-strip { font-size:15px }
+  .field-start .victory-strip>div { gap:6px }
+  .field-start .field-lesson { padding-inline:10px }
+  .field-keys { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container guidebody (min-width:641px) {
+  .guide .guide-e { padding-block:9px }
+  .guide .guide-note { padding-block:8px }
+  .guide .field-heading { margin-top:8px }
+  .guide .field-lead { padding-block:2px }
+}
+@container guidebody (max-width:640px) {
+  .field-start { flex-direction:column; gap:6px }
+  .field-lesson span,.field-lesson small { display:flex; align-items:center; margin:0; gap:9px }
+  .field-start .field-lesson { padding:5px 8px; min-height:39px }
+  .field-grid { grid-template-columns:minmax(0,1fr) }
+  .field-grid .guide-e:nth-child(2) { border-top:1px solid #9ed5cc24 }
+  .guide .guide-e { gap:10px; padding:11px 1px }
+  .guide .guide-e h3 { font-size:18px; margin-bottom:4px }
+  .guide .guide-e .guide-token,.guide .guide-e .guide-tile { width:41px; height:41px }
+  .guide .guide-e .guide-token .i { width:22px }
+  .guide .field-print { width:64px }
+  .guide .guide-scroll { margin-top:8px; padding-right:5px }
+  .guide .guide-note { margin:2px 0 5px; padding:9px 10px }
+  .guide .field-search { gap:5px; padding-inline:8px }
+  .field-search input { font-size:16px; height:32px }
+}
+@container guidebody (max-width:410px) {
+  .field-keys { display:flex; flex-wrap:wrap; gap:8px 14px }
+  .field-keys>div { font-size:15px; gap:5px }
+  .field-keys kbd { min-width:26px }
+  .field-start .victory-strip { gap:2px; padding:6px 4px 8px }
+  .field-start .field-lesson { gap:6px; font-size:16px }
+  .field-lesson .i { width:19px }
+  .field-lesson small { font-size:14px }
+  .guide .dialog-h { padding-left:3px; gap:6px }
+  .guide .guide-scroll { padding-right:4px }
+  .guide .guide-e h3 { gap:4px }
+  .guide .guide-e .res-inline { gap:2px }
+  .guide .guide-e .res { font-size:15px }
+  .guide .guide-e .res-pic { width:18px; height:18px }
+  .guide .field-print { width:58px }
+}
+@container guidebody (max-width:326px) {
+  .guide .dialog-h:has(.field-search)>.i { display:none }
+  .guide .dialog-h h2 { font-size:21px }
+  .guide .field-search .i { width:15px }
+  .guide .field-search { padding-inline:5px; gap:4px }
+  .field-start .victory-strip { font-size:14px }
+  .field-start .victory-strip>div { gap:3px }
+  .field-lesson .i { display:none }
+  .guide .guide-e .guide-token,.guide .guide-e .guide-tile { width:35px; height:35px }
+  .guide .guide-e { gap:8px }
+  .guide .guide-e h3 { font-size:17px }
+  .guide .field-print { width:51px }
+}
+@media(max-width:640px) {
+  .guide .panel { padding:13px 10px 12px; height:94dvh }
+  .guide .dialog-h { margin-bottom:8px }
+}
+@media(max-height:460px) {
+  .guide .panel { padding:8px 11px 10px; height:96dvh }
+  .guide .dialog-h { margin-bottom:4px; min-height:32px }
+  .guide .dialog-h h2 { font-size:21px }
+  .guide .dismiss { width:33px; height:33px; top:7px; right:11px }
+  .guide .guide-scroll { margin-top:5px }
+  .field-search input { height:28px }
+  .guide .guide-e { padding-block:8px }
+}

@@ -1,0 +1,152 @@
+/* The proposed payment is a complete, legal receipt throughout a drag. */
+#stage .dock .spend-total{gap:7px;line-height:1.16;font-size:19px}
+#stage .dock .spend-total .ap-cost{margin-left:auto;font-size:16px}
+.split-payment{display:grid;gap:8px}
+.contribution{
+ display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;align-items:center;
+ gap:0 7px;text-align:left;background:#051e2e87;border-radius:17px;
+ padding:8px 13px 2px 9px;min-width:0;font-size:17px
+}
+.contribution .pic{width:30px;height:30px}
+.contribution output{color:#ffcca7;font-size:18px;text-align:right;min-width:36px}
+.contribution .remainder{display:inline-flex;align-items:center;gap:4px;justify-content:end;color:#c5dee4;min-width:79px}
+.contribution b{color:#fcecc5;min-width:1.18em}
+.contribution input[type=range]{grid-column:1/-1;width:100%;height:39px;margin:0;touch-action:pan-y}
+.contribution input[type=range]::-webkit-slider-thumb{height:23px;width:23px;border-radius:13px;margin-top:-8px}
+.contribution input[type=range]::-moz-range-thumb{height:20px;width:20px;border-radius:13px}
+.contribution:has(input:disabled){opacity:.7;padding-bottom:7px}
+.contribution input:disabled{display:none}
+.contribution:focus-within{box-shadow:inset 0 0 0 1px #b1dbd6aa}
+@container(max-width:365px){
+ #stage .dock .spend-total{font-size:16px;gap:5px}
+ #stage .dock .spend-total .ap-cost{font-size:14px}
+ .contribution{padding-inline:6px;gap:0 4px;font-size:16px}
+ .contribution output{font-size:16px}
+ .contribution .remainder{min-width:68px}
+}
+@media(max-height:570px){
+ .split-payment{gap:4px}
+ .contribution{padding-block:3px 1px}
+ .contribution input[type=range]{height:32px}
+ .contribution .pic{height:24px;width:24px}
+}
+.dock .order-blocked,.find-site{display:flex;align-items:center;gap:7px;line-height:1.16}
+.dock .order-blocked{font-size:15px;color:#ffca91}
+.find-site img{width:37px;height:37px;border-radius:10px}
+.price-guide{display:grid;gap:4px;padding:0;margin:0}
+.price-guide li{
+ display:grid;grid-template-columns:22px minmax(0,1fr) minmax(50px,auto) 96px;
+ align-items:center;gap:4px;padding:10px 8px;line-height:1.1;
+ border-radius:12px;background:#08263a91;color:#fcecc5
+}
+.price-guide li>svg{color:var(--gold)}
+#stage .dock.camp .site-count{
+ min-height:34px;padding:4px 7px;gap:4px;color:#ffdf91;background:#3860725c;
+ margin:-3px 0;font-size:inherit;border:1px solid #ffd48844
+}
+#stage .dock.camp .site-count:hover{background:#ffdf922b}
+#stage .dock.camp .site-count span{display:inline-flex;align-items:center}
+#stage .dock.camp .site-count>.i{width:18px;height:18px}
+#stage .dock.camp .camp-op.deal .contract:not(:has(>small)) .camp-reward{grid-column:1/-1}
+#stage .dock.camp .camp-op.deal .contract .res-inline{gap:4px}
+#stage .dock.camp .camp-op.deal .contract .res{gap:0;line-height:1}
+.camp-reward>.camp-stat{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.dock.camp .recruit-later{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--fog);font-size:15px;line-height:1.2}
+@container(max-width:355px){
+ #stage .dock.camp .site-count{gap:2px;padding:4px 3px}
+ #stage .dock.camp .site-count>.i{width:16px}
+ #stage .dock.camp .camp-op.deal .contract .res-inline{gap:2px}
+ #stage .dock.camp .camp-op.deal .contract .res-pic{width:16px;height:16px}
+ #stage .dock.camp .camp-op.deal .contract .res{font-size:14px}
+}
+.price-guide strong,.price-guide li>.res-inline{display:flex;align-items:center;gap:4px}
+.price-guide strong{color:#a6f5da}
+.price-guide strong .pic{width:24px;height:24px}
+.price-guide li>.res-inline{justify-content:end}
+.dock .sites .choice>b{
+ font-size:14px;min-width:16px;line-height:1;display:grid;place-items:center;
+ padding:3px;color:#fff4d2;background:#163246;border-radius:12px
+}
+.dock .sites .valid:not([aria-pressed=true]){
+ background:#164c4e;border-color:#84e4bc;box-shadow:inset 0 -2px #77d7ad
+}
+.dock .sites:has(.valid) .choice:not(.valid,[aria-pressed=true]){color:#c3d6e0}
+.dock .sites:has(.choice:nth-child(4)) .choice>b{display:none}
+#stage.mentored .dock .build-opt .contract small{display:none}
+#stage .dock.free-build .build-list .build-opt.design .ask-price{width:0}
+#stage .site-guide .fine{display:block;color:#a8cdcf}
+@container(max-width:375px){
+ .dock .sites .choice{gap:4px}
+ .dock .sites .choice b{font-size:13px}
+ .price-guide li{grid-template-columns:minmax(0,1fr) 48px 83px;font-size:15px;padding-inline:5px}
+ .price-guide li>svg{display:none}
+ .price-guide li .res{font-size:15px}
+ .price-guide .res-pic,.price-guide strong .pic{width:19px;height:19px}
+ .dock .camp-strip,.dock .camp-strip .ap-cost{font-size:14px}
+ .dock .camp-strip{gap:5px}
+}
+@container(max-width:327px){
+ .dock .sites .choice b{display:none}
+}
+#stage .contribution:has(input:focus-visible){outline:2px solid #ffdc92;outline-offset:1px}
+#stage .contribution input:focus-visible{outline:none}
+#stage .trade-amount input:focus-visible{border-radius:17px}
+#stage .dock .foot-actions .retreat{flex:1.27}
+#stage .dock .foot-actions .commit-risk{
+ flex:1;color:#ffb095;box-shadow:none;background:#552f30a6;
+ border:1px solid #e7927869;padding-inline:8px
+}
+#stage .dock .foot-actions .commit-risk:hover{background:#70362e;color:#ffe4ce}
+#stage .dock.spell .warrior-draw{
+ background:#092a37;display:flex;align-items:center;justify-content:center;gap:10px;
+ color:#f8e9be;line-height:1.15;min-height:60px;border-radius:20px;padding:8px 12px;width:100%
+}
+.dock.spell .warrior-draw img{width:37px;height:37px}
+@container(max-width:375px){
+ #stage .dock .foot-actions .commit-risk,#stage .dock .foot-actions .retreat{gap:4px;padding-inline:6px;font-size:16px}
+}
+@container(max-width:327px){
+ #stage .dock .foot-actions .retreat svg{display:none}
+}
+.dock.camp .camp-cost .any-name{margin-left:2px}
+@container decision (max-width:415px){
+ #stage .dock.camp .contract:has(>small) .camp-reward .points-name{display:none}
+}
+#stage .dock .buy-in small{white-space:nowrap}
+@container decision (max-width:319px){
+ #stage .dock.camp :is(.points-name,.any-name){display:none}
+ #stage .dock.camp .camp-op.deal .camp-reward{column-gap:3px}
+ #stage .dock.camp .camp-op.deal .camp-reward .i{margin-left:1px}
+ #stage .dock.camp .camp-strip{gap:4px}
+}
+@container decision (max-width:261px){
+ #stage .dock.camp .camp-op.deal{padding:7px;column-gap:4px}
+ #stage .dock.camp .camp-op.deal .contract{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+ #stage .dock.camp .camp-op.deal .contract>small{grid-column:1/-1;grid-row:auto;max-width:none;justify-self:start;line-height:1.04}
+ #stage .dock.camp .camp-op.deal .contract .camp-reward{grid-column:1/-1;flex-wrap:nowrap}
+ #stage .dock.camp .camp-op.deal .contract>b{font-size:15px}
+ #stage .dock.camp .camp-op.deal .camp-cost .res{font-size:14px}
+ #stage .dock.camp .camp-op.deal .camp-cost .res-pic{width:18px;height:18px}
+ #stage .dock.camp .camp-op.deal .camp-cost .res-inline{gap:3px}
+ #stage .dock.camp .camp-op.deal .contract>.camp-cost{font-size:14px}
+ #stage .dock.camp .camp-op.deal .contract>small{font-size:13px}
+}
+@media(min-aspect-ratio:1) and (max-height:369px){
+ #stage .dock.research .split-payment{gap:3px}
+ #stage .dock.research .contribution{
+  grid-template-columns:24px minmax(50px,1fr) auto auto;
+  padding:0 6px;gap:0 4px;line-height:1.05;font-size:15px
+ }
+ #stage .dock.research .contribution .pic{width:21px;height:21px}
+ #stage .dock.research .contribution input{height:30px}
+ #stage .dock.research .contribution .remainder{gap:2px}
+ #stage .dock.research .spend-total{font-size:15px}
+ #stage .dock.research .spend-total .points-name{display:none}
+ #stage .dock.research .foot-actions .gold>.i{display:none}
+ #stage .dock.research .foot-actions .gold{padding-inline:6px;gap:2px;font-size:15px}
+ #stage .dock.research .shore{gap:4px;padding-block:5px}
+}
+@media(min-aspect-ratio:1) and (max-height:345px){
+ #stage .dock.camp .camp-op.deal{padding-block:5px}
+ #stage .dock.camp .camp-op.deal .contract{row-gap:2px}
+}

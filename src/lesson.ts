@@ -1,6 +1,7 @@
-import {all, income, type Action, type Game, type GameOptions, type Unit} from './sim'
+import {all, income, RESOURCES, type Action, type Game, type GameOptions, type Unit} from './sim'
 import {signed, tr} from './state'
-import {icon,dialog,btn,orn,picture} from './ui'
+import {icon,dialog,btn,orn,res} from './ui'
+import {goals} from './menus'
 
 /* These are moves on an ordinary island. No dice, terrain, or rewards are changed. */
 export const lessonOptions:GameOptions={players:2,seed:'Coral-925',first:0,side:'south',offset:4,difficulty:'easy',faction:'explorers'}
@@ -15,6 +16,14 @@ export interface Instruction {
   command?:'build'|'end'
 }
 
+/** On a new turn, focus the person who can carry out the next step. Never
+ * override a manual selection mid-turn. At handoff leave both gatherers put. */
+export function lessonLeader(g:Game){
+  const crew=g.players[0].units
+  if(g.round===2)return crew.find(u=>u.pos===farm)?.id
+  if(g.round===3)return crew.find(u=>u.pos===clearing)?.id
+  if(g.round===4)return crew.find(u=>!sites.includes(u.pos))?.id
+}
 export function instruction(g:Game,selected:number):Instruction {
   const turn=g.round
   const p=g.players[0]
@@ -32,18 +41,18 @@ export function instruction(g:Game,selected:number):Instruction {
   if(!g.actions){
     task.command='end'
     task.targets=['end']
-    if(turn===1)return say(tr('Действия закончились','Out of actions'),
-      tr('Завершите ход. В начале следующего получите +1 к запасу еды.','End your turn. You’ll get 1 food next turn.'))
+    if(turn===1)return say(tr('Все 3 действия потрачены','All 3 actions spent'),
+      tr('Завершите ход. В начале следующего получите 1 еду.','End your turn to collect 1 food next turn.'))
     if(turn===2)return say(tr('Ферма · +2 еды за ход','Farm · +2 food per turn'),
-      tr('Ферма работает без исследователя. На склад попадёт только 1 из 2.','The farm works on its own. Only 1 of 2 food will fit.'))
+      tr('Ферма работает сама. На складе место лишь для 1 еды.','The farm runs on its own. Only 1 food will fit.'))
     return say(tr('Оба ресурса найдены','Both resources found'),
-      tr('Завершите ход, чтобы получить добычу.','End your turn to collect your supplies.'))
+      tr('Завершите ход, чтобы получить дерево и руду.','End your turn to collect wood and ore.'))
   }
   if(turn===2){
     task.command='build'
     task.targets=['build']
     return say(tr('Еда 3 → 4','Food 3 → 4'),
-      tr('Постройте ферму на E9 за 3 действия. Она даст 2 еды за ход.','Build a farm on E9 for 3 actions. It yields 2 food each turn.'))
+      tr('Постройте ферму за 3 действия. Она даст 2 еды за ход.','Build a farm for 3 actions. It gives 2 food per turn.'))
   }
 
   // Highlight another explorer only when the current one cannot advance the goal.
@@ -55,15 +64,15 @@ export function instruction(g:Game,selected:number):Instruction {
     if(g.actions===2){
       offer(u=>u.pos===clearing?[farm]:[])
       return say(tr('Шаг стоит 1 действие','A step costs 1 action'),task.moves.length
-        ?tr('Шагните с поляны на клетку выше.','Move one tile up from the clearing.')
+        ?tr('Шагните на клетку выше.','Move one tile up.')
         :tr('Выберите исследователя на поляне.','Select the explorer on the clearing.'))
     }
     offer(u=>u.pos===p.camp?[clearing]:[])
     if(g.actions===3)return say(tr('3 действия на всех','3 shared actions'),
       tr('Шагните на светящуюся клетку у лагеря.','Step onto the glowing tile by your camp.'))
     return say(tr('Еда · +1 за ход','Food · +1 per turn'),task.moves.length
-      ?tr('Потратьте последнее действие на высадку.','Use your last action to go ashore.')
-      :tr('Оставьте здесь добытчика. Выберите любого в лагере.','Leave this explorer here. Choose anyone in camp.'))
+      ?tr('Выведите второго исследователя на поляну.','Move the second explorer to the clearing.')
+      :tr('Оставьте его здесь. Выберите другого в лагере.','Leave this explorer here. Pick another at camp.'))
   }
 
   // Each unoccupied site needs one step from E10. A spare step can bring
@@ -75,9 +84,9 @@ export function instruction(g:Game,selected:number):Instruction {
     return []
   })
   if(g.actions===3)return say(tr('Еда 4 → 5 · склад полон','Food 4 → 5 · storage full'),
-    tr('Найдите дерево и ископаемые за 3 шага.','Find wood and ore in 3 steps.'))
+    tr('Найдите дерево и руду за 3 шага.','Find wood and ore in 3 steps.'))
   const goal=vacant.length===2?tr('Найдите оба ресурса','Find both resources'):
-    income(g,0).wood?tr('Найдите ископаемые','Find ore'):tr('Найдите дерево','Find wood')
+    income(g,0).wood?tr('Найдите руду','Find ore'):tr('Найдите дерево','Find wood')
   return say(goal,task.moves.length
     ?tr('На каждом ресурсе нужен исследователь.','Leave one explorer on each resource.')
     :tr('Выберите другого исследователя.','Choose another explorer.'))
@@ -100,11 +109,12 @@ export function lessonComplete(g:Game,overwrite:boolean){
   const gain=g.log.find(e=>e.round===g.round&&e.player===0&&e.type==='income')?.resources??all(0)
   const title=tr('Добыча за ход','Collected this turn')
   return dialog(`<h2>${title}</h2>
-   <div class="lesson-yield">${picture('food','pic',tr('Еда','Food'))} ${signed(gain.food)} ${picture('wood','pic',tr('Дерево','Wood'))} ${signed(gain.wood)} ${picture('ore','pic',tr('Ископаемые','Ore'))} ${signed(gain.ore)}</div>
+   <div class="lesson-yield">${RESOURCES.filter(k=>gain[k]>0).map(k=>res(k,signed(gain[k]))).join(' ')}</div>
    ${income(g,0).food>gain.food?`<small>${tr('Склад еды полон.','Food storage is full.')}</small>`:''}
    ${orn()}<h3>${icon('camp',22)} ${tr('Лагерь II · +6 опыта','Camp II · +6 XP')}</h3>
    <p>${tr('Постройте второе здание и накопите по 5 каждого ресурса.','Build a second building and save 5 of each resource.')}</p>
-   ${overwrite?`<small>${tr('Продолжение заменит сохранение. Выход в меню сохранит прежнюю партию.','Continuing replaces your save. Return to the menu to keep it.')}</small>`:''}
+   ${goals()}
+   ${overwrite?`<small>${tr('«Продолжить» заменит сохранение. «В меню» сохранит прежнюю партию.','Continuing replaces your save. Choose Menu to keep it.')}</small>`:''}
    <div class="confirm-foot">${btn('quit',tr('В меню','Menu'),undefined,'soft')}${btn('keep',tr('Продолжить','Continue'),'play','gold')}</div>`,title,'confirm lesson-end','')
 }
 

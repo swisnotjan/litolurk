@@ -1,22 +1,24 @@
 import * as T from 'three'
 import {prefs,byId,tr} from '../state'
 import {palette} from '../assets'
-import type {Game,GameEvent} from '../sim'
+import {visibleKind,type Game,type GameEvent} from '../sim'
 import type {BoardActions,BoardFocus,Hit,Surface} from './types'
-import {xy} from './types'
+import {xy,stepDirections} from './types'
+import {BoardGestures,type Point} from './gestures'
+import '../css/targets.css'
 import {Library} from './library'
 import {Island} from './island'
 import {Pieces} from './pieces'
 import {icon} from '../ui'
+import {coastHit} from '../coast'
 import {frameIsland} from './framing'
 import {finaleTile} from './focus'
 import {anchorCaption} from './anchor'
 const clamp=T.MathUtils.clamp
-const TAU=Math.PI*2
 const pointOnBoard=new T.Plane(new T.Vector3(0,1,0),-.05)
 const screenCenter={shiftX:0,shiftY:0}
 
-type Cursor={x:number,y:number,ox:number,oy:number,drag:boolean}
+type Marker={el:HTMLElement,tile:number,unit?:number,step?:{x:number,z:number,turn:number},centre?:Point,radius?:number,size?:number}
 export class Board implements Surface{
   readonly mode='webgl' as const
   private renderer:T.WebGLRenderer
@@ -25,7 +27,7 @@ export class Board implements Surface{
   private sun=new T.DirectionalLight('#ffce86',3.46)
   private pieces:Pieces
   private island:Island
-  private markers:{el:HTMLElement,tile:number,unit?:number}[]=[]
+  private markers:Marker[]=[]
   private width=0
   private height=0
   private dt=0
@@ -56,11 +58,8 @@ export class Board implements Surface{
   private targetX=0
   private targetZ=0
   private ray=new T.Raycaster()
-  private inputs=new Map<number,Cursor>()
-  private pinch=0
-  private hold=0
+  private gestures:BoardGestures
   private obs:ResizeObserver
-  private abort=new AbortController()
   private hovered=-1
   private focus:BoardFocus={selected:0,next:[],pointing:null,peeking:false,active:true}
   private runningLow=0
@@ -89,7 +88,7 @@ export class Board implements Surface{
     const bounce=new T.HemisphereLight('#acd9ff','#839ee8',1.31)
     const fill=new T.DirectionalLight('#fff0e5',1.64);fill.position.set(-3.6,3.8,6.9)
     this.world.add(this.sun,this.sun.target,bounce,fill)
-    this.island=new Island(library,game)
+    this.island=new Island(library)
     this.pieces=new Pieces(library,game)
     this.world.add(this.island.group,this.pieces.group)
     const c=this.renderer.domElement
@@ -99,7 +98,7 @@ export class Board implements Surface{
     this.obs=new ResizeObserver(()=>this.resize())
     this.obs.observe(node)
     this.obs.observe(this.zone)
-    this.pointer()
+    this.gestures=this.pointer()
     this.frame(performance.now())
   }
   prefs(){
@@ -111,7 +110,7 @@ export class Board implements Surface{
     this.renderer.domElement.setAttribute('aria-label',tr('Карта острова. Стрелки и Enter для хода.','Island map. Use arrows and Enter to move.'))
     this.resize()
   }
-  resize(){
+  resize(immediate=false){
     const w=this.width=this.node.clientWidth,h=this.height=this.node.clientHeight
     if(!w||!h)return
     const maxPixels=this.low?1.18e6:prefs.quality==='high'?5.2e6:3.64e6
@@ -121,14 +120,14 @@ export class Board implements Surface{
     this.view.aspect=w/h
     const was=this.framing
     const target=this.framing=frameIsland(this.game,this.zone.getBoundingClientRect(),w,h,this.view.fov)
-    if(!was||!prefs.motion||!this.on||was.elevation!==target.elevation){
+    if(immediate||!was||!prefs.motion||!this.on||was.elevation!==target.elevation){
       this.elevation=target.elevation
       const {shiftX,shiftY}=this.shot?.final?screenCenter:target
       this.shift=shiftY;this.horizontal=shiftX
       this.fovDistance=target.distance
     }
     this.dirty=true
-    this.updateCamera(0)
+    this.updateCamera(immediate?1:0)
     this.positionMarkers()
   }
   private limit(){
@@ -146,9 +145,13 @@ export class Board implements Surface{
       this.fovDistance+=(f.distance-this.fovDistance)*amount
     }
     this.limit()
-    this.dx+=(this.targetX-this.dx)*amount
-    this.dz+=(this.targetZ-this.dz)*amount
     this.zoom+=(this.desiredZoom-this.zoom)*amount
+    // The projected distance to the board is proportional to 1 / zoom.
+    // Follow the same fraction of that distance, so successive wheel
+    // events stay anchored even while a previous zoom is easing in.
+    const travel=this.shot?amount:amount*this.desiredZoom/this.zoom
+    this.dx+=(this.targetX-this.dx)*travel
+    this.dz+=(this.targetZ-this.dz)*travel
     const d=this.fovDistance/this.zoom
     const emphasis=this.shot&&prefs.motion?.115:0
     this.tilt+=(emphasis-this.tilt)*amount
@@ -163,6 +166,7 @@ export class Board implements Surface{
   }
   update(game:Game,events:GameEvent[]=[],factor=1){
     if(game.winner!==this.game.winner)this.winningTile=game.winner===null?undefined:finaleTile(game,this.game)
+    if(this.game!==game)this.gestures.cancel()
     this.game=game;this.dirty=true
     this.pieces.update(game,events,factor)
     const ev=events.find(e=>e.type==='move'&&e.player===0)
@@ -180,6 +184,12 @@ export class Board implements Surface{
       this.targetX=x;this.targetZ=z
       this.desiredZoom=Math.max(this.shot.zoom,t.state==='ready'?2.03:t.state==='rolling'?2.49:2.29)
     }else if(!finale&&this.shot)this.restoreCamera()
+    if(!!this.focus.coast!==!!f.coast){
+      this.clearHover()
+      this.renderer.domElement.setAttribute('aria-label',f.coast?
+        tr('Место для лагеря. Меняйте берег стрелками. Enter для высадки.','Campsite. Use arrows to move and Enter to land.'):
+        tr('Карта острова. Стрелки и Enter для хода.','Island map. Use arrows and Enter to move.'))
+    }
     this.focus=f
     this.pieces.mark(f);this.markersFor();this.dirty=true
   }
@@ -190,7 +200,7 @@ export class Board implements Surface{
     const tile=this.winningTile??finaleTile(this.game)
     if(tile===undefined)return
     this.pieces.finale(tile,durationMs)
-    if(this.cancelled===tile||this.inputs.size)return
+    if(this.cancelled===tile||this.gestures.active)return
     this.shot??={tile,zoom:this.desiredZoom,x:this.targetX,z:this.targetZ}
     this.shot.tile=tile;this.shot.final={start:this.elapsed,end:this.elapsed+durationMs/1000}
     const {x,z}=xy(this.game,tile)
@@ -212,7 +222,7 @@ export class Board implements Surface{
   }
   private markersFor(){
     const stamps=new Map<number,number>()
-    this.game.players.forEach(p=>p.units.forEach(u=>stamps.set(u.pos,(stamps.get(u.pos)||0)+1)))
+    if(!this.focus.coast)this.game.players.forEach(p=>p.units.forEach(u=>stamps.set(u.pos,(stamps.get(u.pos)||0)+1)))
     const root=byId('marks')
     const list:typeof this.markers=[]
     const badges=document.createDocumentFragment()
@@ -229,7 +239,7 @@ export class Board implements Surface{
         badge.innerHTML=wait?icon('wait',13)+wait:icon('units',13)+String(count)
         badges.append(badge);list.push({el:badge,tile})
       }
-      if(index>=0&&(tile<100||count===1)&&!this.focus.station&&!this.focus.trial){
+      if(index>=0&&(tile<100||count===1||!this.focus.approach)&&!this.focus.station&&!this.focus.trial){
         const pointer=document.createElement('span')
         pointer.className='pin pointer-pin'
         pointer.innerHTML=`<b>${index+1}</b>`
@@ -237,7 +247,26 @@ export class Board implements Surface{
       }
     }
     const f=this.focus
+    const directions=stepDirections(this.game,f)
     for(const tile of f.next){
+      const step=directions.get(tile)
+      if(step){
+        const el=document.createElement('span')
+        el.className='step-pointer'
+        if(f.trail)el.dataset.step=String(f.next.indexOf(tile)+1)
+        el.dataset.to=String(tile)
+        el.innerHTML=icon('next',20)+icon('next',20)
+        // Keep the upper arrow clear of the explorer's raised hood.
+        // On occupied terrain tuck the signs beside the prop. Only use
+        // visible information to choose their positions.
+        const {dx,dz}=step,at=xy(this.game,tile)
+        const kind=tile>=100?'camp':visibleKind(this.game,tile)
+        const prop=!!kind&&(kind!=='empty'||!!this.game.tiles[tile]?.building)
+        const x=at.x+(f.trail?-.36*dx:prop?-.31*(dx+dz):-.12*dx)
+        const z=at.z+(f.trail?-.36*dz:prop?-.24*dz+.18*Math.abs(dx):dz===-1?-.22:-.13*dz)
+        badges.append(el);list.push({el,tile,step:{x,z,turn:Math.atan2(dz,dx)}})
+        continue
+      }
       const cue=f.hazards?.[tile]
       if(cue){
         const tag=document.createElement('span')
@@ -278,16 +307,34 @@ export class Board implements Surface{
       }
     }
     for(const m of this.markers){
-      const arrow=m.el.classList.contains('pointer-pin')
-      const hero=m.unit&&arrow?this.pieces.heroes.get(m.unit):null
-      const pos=hero?hero.group.position:xy(this.game,m.tile)
+      const pos=xy(this.game,m.tile)
+      if(m.step||m.unit){
+        // Pin the number to the source square rather than cover the head
+        // of a particular figure in a stack.
+        const {x,z,turn}=m.step??{x:pos.x-.38,z:pos.z-.40,turn:0}
+        const p=this.project(x,.05,z)
+        const span=this.project(x+1,.05,z).x-p.x
+        const size=Math.round(m.step?clamp(span*.39,14,28):clamp(span*.44,15,25))
+        if(m.size!==size){
+          m.el.style.width=size+'px'
+          if(m.unit)m.el.style.fontSize=Math.round(size*.72)+'px'
+          m.size=size
+        }
+        m.centre=p;m.radius=size*(m.unit ? .47 : .28)
+        m.el.style.transform=`translate3d(${Math.round(p.x)}px,${Math.round(p.y)}px,0) translate(-50%,-50%) rotate(${turn}rad)`
+        continue
+      }
       const central=m.el.classList.contains('map-target')
       const corner=m.el.classList.contains('notice-dot')
       const danger=m.el.classList.contains('map-hazard')
       const p=central?this.point(m.tile):danger?this.project(pos.x+.31,.12,pos.z-.37):corner?this.project(pos.x+.36,.10,pos.z-.34):
-        hero?this.project(pos.x-.33*hero.group.scale.x,.11+hero.group.scale.x*.5,pos.z+.1):
         this.project(pos.x+(m.tile<100?.19:0),.09,pos.z+.337)
-      m.el.style.transform=`translate3d(${Math.round(p.x)}px,${Math.round(p.y)}px,0) translate(-50%,-55%)`
+      if(danger||central){
+        m.centre=p
+        m.radius=(danger?clamp(this.width*.018,17,25):clamp(this.width*.0238,18,32))*.47
+      }
+      const scale=m.el.classList.contains('you')?clamp((this.project(pos.x+1,.05,pos.z).x-this.point(m.tile).x)/40,.72,1):1
+      m.el.style.transform=`translate3d(${Math.round(p.x)}px,${Math.round(p.y)}px,0) translate(-50%,-55%) scale(${scale})`
     }
     anchorCaption(this)
   }
@@ -314,7 +361,12 @@ export class Board implements Surface{
     return this.ray.ray.intersectPlane(pointOnBoard,new T.Vector3())||new T.Vector3()
   }
   private hit(x:number,y:number):Hit|null{
+    // A pin can extend beyond its square on a small screen. Its visible
+    // centre still means the marked square, even at a perspective angle.
+    for(const m of this.markers)if(m.centre&&m.radius&&Math.hypot(x-m.centre.x,y-m.centre.y)<m.radius)
+      return {tile:m.tile,unit:m.unit}
     const v=this.unproject(x,y)
+    if(this.focus.coast)return coastHit(v.x+5,v.z+5)
     let id=-1
     if(v.x>=-5&&v.x<5&&v.z>=-5&&v.z<5)id=Math.floor(v.x+5)+Math.floor(v.z+5)*10
     else for(const player of this.game.players){
@@ -322,7 +374,7 @@ export class Board implements Surface{
       if(Math.abs(cp.x-v.x)<=.514&&Math.abs(cp.z-v.z)<=.514){id=player.camp;break}
     }
     let distance=Infinity,picked:Hit|undefined
-    const unitWidth=this.width/(this.zoom?this.fovDistance/this.zoom:28)/this.view.aspect/Math.tan(this.view.fov*TAU/720)/2
+    const unitWidth=this.project(v.x+1,v.y,v.z).x-x
     for(const h of this.pieces.heroes.values()){
       if(h.remove||h.team!==0)continue
       const pos=h.group.position
@@ -339,93 +391,47 @@ export class Board implements Surface{
     }
     return picked??(id>=0?{tile:id}:null)
   }
+  clearHover(){
+    this.hovered=-1
+    this.pieces.hoverAt(-1)
+    this.dirty=true
+  }
   private pointer(){
     const c=this.renderer.domElement
-    const opts={signal:this.abort.signal}
-    const clearHold=()=>{clearTimeout(this.hold);this.hold=0}
-    const pinchGap=()=>{const [a,b]=this.inputs.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0}
-    const leave=()=>{this.hovered=-1;this.cb.leave();this.pieces.hoverAt(-1);this.dirty=true}
-    c.addEventListener('contextmenu',e=>{
-      e.preventDefault();clearHold()
-      if(e.pointerType==='touch')return
-      const hit=this.hit(e.clientX,e.clientY)
-      if(hit)this.cb.hit(hit,true)
-    },opts)
-    c.addEventListener('pointerdown',e=>{
-      if(e.button!==0&&e.button!==1)return
-      const x=e.clientX,y=e.clientY
-      c.setPointerCapture(e.pointerId)
-      const cursor={x,y,ox:x,oy:y,drag:false}
-      this.inputs.set(e.pointerId,cursor);clearHold()
-      if(this.inputs.size>1){
-        this.pinch=pinchGap()
-        this.inputs.forEach(p=>p.drag=true)
-      }else if(e.pointerType==='touch'){
-        this.hold=window.setTimeout(()=>{
-          const h=this.hit(x,y)
-          if(h&&!cursor.drag){cursor.drag=true;this.cb.hit(h,true)}
-        },490)
-      }
-    },opts)
-    c.addEventListener('pointermove',e=>{
-      const x=e.clientX,y=e.clientY
-      const pt=this.inputs.get(e.pointerId)
-      if(pt){
-        const prev={x:pt.x,y:pt.y}
-        pt.x=x;pt.y=y
-        if(Math.hypot(x-pt.ox,y-pt.oy)>6)pt.drag=true
-        if(!pt.drag)return
-        clearHold();leave();this.restoreCamera(true)
-        if(this.inputs.size>1){
-          const gap=pinchGap()
-          const [a,b]=this.inputs.values()
-          this.cameraAt(gap/Math.max(1,this.pinch),(a.x+b.x)*.5,(a.y+b.y)*.5)
-          this.pinch=gap
-        }else{
-          const delta=this.unproject(prev.x,prev.y).sub(this.unproject(x,y))
-          this.targetX+=delta.x;this.targetZ+=delta.z
-          this.updateCamera(1)
-          c.style.cursor='grabbing'
-        }
-        this.dirty=true
-        return
-      }
-      if(e.pointerType==='touch')return
-      const h=this.hit(x,y)
-      const tile=h?.tile??-1
-      if(tile!==this.hovered){this.pieces.hoverAt(tile);this.hovered=tile;this.dirty=true}
-      c.style.cursor=h?'pointer':this.zoom>1.01?'grab':'default'
-      this.cb.hover(h,x,y)
-    },opts)
-    c.addEventListener('pointerup',e=>{
-      clearHold();const pt=this.inputs.get(e.pointerId)
-      if(!pt)return
-      this.inputs.delete(e.pointerId)
-      c.style.cursor='default'
-      if(!pt.drag&&e.button===0){
-        const h=this.hit(e.clientX,e.clientY)
-        leave()
-        if(h)this.cb.hit(h)
-      }
-    },opts)
-    c.addEventListener('pointercancel',e=>{this.inputs.delete(e.pointerId);clearHold();leave()},opts)
-    c.addEventListener('pointerleave',leave,opts)
-    c.addEventListener('wheel',e=>{
-      e.preventDefault();leave()
-      this.cameraAt(Math.exp(-clamp(e.deltaY,-180,180)*.00138),e.clientX,e.clientY)
-    },{...opts,passive:false})
+    const gestures=new BoardGestures(c,{
+      pick:p=>this.hit(p.x,p.y),
+      canCarry:hit=>!!this.focus.coast&&hit.tile===this.game.players[0].gate,
+      press:this.cb.hit,
+      leave:()=>{this.clearHover();this.cb.leave()},
+      hover:(hit,p,carrying)=>{
+        const tile=hit?.tile??-1
+        if(tile!==this.hovered){this.pieces.hoverAt(tile);this.hovered=tile;this.dirty=true}
+        c.style.cursor=hit?this.focus.coast&&hit.tile===this.game.players[0].gate?'grab':'pointer':this.zoom>1.01?'grab':'default'
+        this.cb.hover(hit,p.x,p.y,carrying)
+      },
+      zoom:()=>this.zoom,
+      transform:(from,to,scale,direct)=>this.cameraAt(from,to,scale,direct)
+    })
+    const opts={signal:gestures.signal}
     c.addEventListener('webglcontextlost',e=>{e.preventDefault();this.suspend(true);this.cb.error(new Error('WebGL context lost'))},opts)
     document.addEventListener('visibilitychange',()=>{this.last=performance.now();this.dirty=true},opts)
+    return gestures
   }
-  private cameraAt(by:number,x:number,y:number){
+  /** Preserve the board point beneath a mouse or the midpoint of two
+   * fingers. The ray's extent scales with camera height above the plane.
+   * Use the rendered pose even during consecutive wheel events. */
+  private cameraAt(from:Point,to:Point,scale:number,direct=false){
     this.restoreCamera(true)
-    const prev=this.desiredZoom
-    this.desiredZoom=clamp(this.desiredZoom*by,1,2.52)
-    const pos=this.unproject(x,y)
-    const m=1-prev/this.desiredZoom
-    this.targetX+=(pos.x-this.dx)*m
-    this.targetZ+=(pos.z-this.dz)*m
+    this.desiredZoom=clamp((direct?this.zoom:this.desiredZoom)*scale,1,2.52)
+    const start=this.unproject(from.x,from.y)
+    const end=from===to?start:this.unproject(to.x,to.y)
+    const pitch=this.elevation-this.tilt
+    const h=this.fovDistance*Math.sin(pitch),axis=.05/Math.tan(pitch)
+    const factor=(h/this.desiredZoom-.05)/(h/this.zoom-.05)
+    this.targetX=start.x-(end.x-this.dx)*factor
+    this.targetZ=start.z-(end.z-this.dz-axis)*factor-axis
     this.limit()
+    if(direct||!prefs.motion)this.updateCamera(1)
     this.dirty=true
   }
   camera(n:number){
@@ -434,7 +440,7 @@ export class Board implements Surface{
     else{
       const unit=this.game.players[0].units.find(u=>u.id===this.focus.selected)
       const p=unit&&n>0?this.point(unit.pos):{x:this.width/2,y:this.height/2}
-      this.cameraAt(n>0?1.29:1/1.29,p.x,p.y)
+      this.cameraAt(p,p,n>0?1.29:1/1.29)
     }
     this.dirty=true
   }
@@ -456,7 +462,10 @@ export class Board implements Surface{
     this.elapsed+=this.dt
     if(this.shot?.final&&this.elapsed>=this.shot.final.end){this.restoreCamera();this.markersFor()}
     const rate=this.shot?.final?6.4*Math.min(1,(this.elapsed-this.shot.final.start)/.26):this.shot?5.8:12
-    if(moving||this.dirty||this.tilt>.001&&!this.shot)this.updateCamera(motion?1-Math.exp(-rate*this.dt):1)
+    // Keep the square under a stationary finger while the camera is
+    // easing back from a drawer. Movement, a second contact or release
+    // gives the camera back immediately. The world keeps animating.
+    if(!this.gestures.aiming&&(moving||this.dirty||this.tilt>.001&&!this.shot))this.updateCamera(motion?1-Math.exp(-rate*this.dt):1)
     this.island.tick(motion?this.elapsed:0)
     this.pieces.tick(this.elapsed,this.dt,motion,this.view,this.width,this.height)
     this.positionMarkers()
@@ -476,14 +485,16 @@ export class Board implements Surface{
   suspend(v:boolean){
     this.on=!v;cancelAnimationFrame(this.raf)
     if(v&&this.shot?.final)this.restoreCamera()
-    if(v){clearTimeout(this.hold);this.inputs.clear();this.pieces.hoverAt(-1);this.hovered=-1;this.first=0;this.frames=0}
+    this.gestures.cancel()
+    this.clearHover()
+    if(v){this.first=0;this.frames=0}
     else {this.dirty=true;this.last=performance.now();this.raf=requestAnimationFrame(this.frame)}
   }
   stats(){return {mode:this.mode,quality:this.low?'low':'high',fps:this.fps,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,
     zoom:this.zoom,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,gpu:this.memory,
     lift:this.pieces.spirit?.position.y??0,lids:this.pieces.cells.filter(c=>c.lid).length}}
   destroy(){
-    this.suspend(true);this.abort.abort();this.obs.disconnect()
+    this.suspend(true);this.gestures.destroy();this.obs.disconnect()
     byId('edges').classList.remove('releasing')
     this.island.dispose();this.pieces.dispose();this.sun.shadow.dispose()
     this.renderer.dispose()

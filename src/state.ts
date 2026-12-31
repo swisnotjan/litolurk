@@ -52,6 +52,14 @@ function pick<const T extends readonly unknown[]>(v:unknown,valid:T):T[number]{
 const bool=(v:unknown,initial:boolean)=>typeof v==='boolean'?v:initial
 const inRange=(v:unknown,limit:number,initial:number)=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=limit?v:initial
 const p=stored('prefs'),s=stored('setup')
+// Only introductory hints fade away. Tactical warnings stay available in
+// every match. Keep the change in memory even if storage is unavailable.
+export let familiar=read('familiar')==='1'
+export function knowBasics(known=true){
+  if(known===familiar)return
+  familiar=known
+  write('familiar',known?'1':null)
+}
 export const prefs:Prefs={
   language:pick(p.language,['ru','en']),
   music:inRange(p.music,100,55),sounds:inRange(p.sounds,100,72),ambience:inRange(p.ambience,100,43),

@@ -1,7 +1,5 @@
 import * as T from 'three'
 import {Library, slab} from './library'
-import {xy} from './types'
-import type {Game} from '../sim'
 
 const waterY=-.565
 const lo=0.01
@@ -13,7 +11,7 @@ export class Island {
   private planes:T.BufferGeometry[]=[]
   private materials:T.Material[]=[]
   private ripple:T.MeshBasicMaterial
-  constructor(readonly lib:Library,game:Game){
+  constructor(readonly lib:Library){
     const g=this.group
     const tide=this.waves=lib.maps.get('sea')!
     tide.repeat.set(.94,.94);tide.offset.set(.03,.03)
@@ -43,12 +41,16 @@ export class Island {
       const block=new T.Mesh(geo,lib.std(color))
       block.receiveShadow=true;block.castShadow=true;block.position.y=y;g.add(block)
     }
-    const camps=game.players.map(p=>xy(game,p.camp))
-    const clear=(x:number,z:number,r=.86)=>camps.every(p=>Math.hypot(p.x-x,p.z-z)>r)
+    // The camp can move along the entire coastline until the player lands.
+    // Keep an empty lane for all four edges, including the corner slots.
+    const clear=(x:number,z:number,r=.86)=>{
+      const ax=Math.abs(x),az=Math.abs(z)
+      return Math.hypot(ax-5.5,Math.max(0,az-4.5))>r&&Math.hypot(az-5.5,Math.max(0,ax-4.5))>r
+    }
     // Compositions authored from imported low-poly coast models.
     for(const [name,x,z] of [['coast-falls',-7.5,-3.35],['coast-ruins',7.54,-2.36]] as const){
       const shore=lib.model(name)
-      const shift=clear(x*.73,z,1.56)?0:Math.sign(x)*.52
+      const shift=Math.sign(x)*.52
       shore.position.set(x+shift,waterY,z);g.add(shore)
       ring(x+shift,z,5.04,.87)
       const falls=shore.getObjectByName('Falls')
@@ -112,7 +114,7 @@ export class Island {
     for(let j=0;j<4;j++){
       const side=j<2?-1:1,front=j%2===0?-1:1
       for(let i=0;i<7;i++){
-        const x=(4.76+.89*unit(j*15+i))*side,z=(5.28+.5*unit(j*15+i+34))*front
+        const x=(4.76+.89*unit(j*15+i))*side,z=(5.93+.5*unit(j*15+i+34))*front
         if(!clear(x,z,1.29))continue
         put(i%3?'rock':'rock-moss',x,z,.37+.64*unit(i*13+j),-.094,i*1.15)
         if(i%2===0)put('bush',x,z,.37+.42*unit(i*3+j),.125,i)
